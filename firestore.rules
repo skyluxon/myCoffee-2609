@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 본인 데이터(users/{uid} 아래 전부)만 읽기·쓰기 허용.
+    // 그 외 경로는 매칭되는 규칙이 없으므로 모두 거부된다.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

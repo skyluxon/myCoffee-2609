@@ -351,6 +351,6 @@ users/{uid}/brews/{brewId}
 - Firebase 콘솔에서 프로젝트 생성, Firestore·Authentication(Google) 활성화 — **완료** (프로젝트: myCoffee-2609, Firestore 서울, 프로덕션 모드)
 - Firebase 콘솔에서 AI Logic 활성화 (Gemini Developer API 선택) — **완료** (웹 앱 "myCoffee web" 등록)
 - Fraud Defense 웹 키 생성 → Firebase App Check에 등록 — **완료** (App Check 상태: 등록됨·적용됨. 키 도메인: `mycoffee-2609.web.app`, `mycoffee-2609.firebaseapp.com` — 실제 프로젝트 ID와 다르면 키 설정에서 도메인 수정)
-- 로컬 개발용 App Check 디버그 토큰 등록 — **남음** (앱을 처음 로컬에서 실행하면 브라우저 콘솔에 토큰이 나온다 → Firebase 콘솔 보안 > App Check > 앱 > 디버그 토큰 관리. 개발 순서 1번에서 멈추고 사용자에게 요청)
+- 로컬 개발용 App Check 디버그 토큰 등록 — **완료** (앱을 처음 로컬에서 실행하면 브라우저 콘솔에 토큰이 나온다 → Firebase 콘솔 보안 > App Check > 앱 > 디버그 토큰 관리. 개발 순서 1번에서 멈추고 사용자에게 요청)
 
 이 작업이 필요한 시점이 되면 멈추고 사용자에게 요청한다.
