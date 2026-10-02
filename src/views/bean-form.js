@@ -572,8 +572,10 @@ export function renderBeanForm(root, user) {
     try {
       setStatus('사진을 준비하고 있어요…');
       let images = await Promise.all(photos.map((p) => prepareImage(p.file)));
-      setStatus('AI가 사진을 읽고 있어요. 10~20초쯤 걸려요.');
-      const x = await extractBean(images);
+      setStatus('AI가 사진을 읽고 있어요. 보통 20~40초 걸려요.');
+      const x = await extractBean(images, {
+        onRetry: (n) => setStatus(`AI가 붐벼서 다시 시도하고 있어요… (${n}/2)`),
+      });
       images = null; // 보낸 사진 데이터는 바로 버린다
 
       applyExtraction(x);

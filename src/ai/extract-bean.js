@@ -23,7 +23,7 @@ function getModel() {
         temperature: 0, // 같은 사진이면 같은 결과가 나오도록
       },
     },
-    { timeout: 60_000 },
+    { timeout: 90_000 }, // 모델이 붐빌 때 40~60초 걸리는 경우가 있다
   );
   return model;
 }
@@ -82,22 +82,34 @@ function classify(e) {
   return new ExtractError('unknown', '사진을 읽지 못했어요. 직접 입력해 주세요.', e);
 }
 
+// 과부하(500/503/429)로 바로 거절된 경우에만 다시 시도한다. 시간 초과는 다시 시도하지 않는다.
+const RETRY_DELAYS_MS = [3_000, 8_000];
+
 /**
  * 준비된 이미지들을 한 번의 요청으로 보내 원두 정보를 받는다.
  * @param {{ mimeType: string, data: string }[]} images
+ * @param {{ onRetry?: (attempt: number) => void }} [options]
  * @returns {Promise<object>} normalizeExtraction을 거친 결과(data)
  */
-export async function extractBean(images) {
+export async function extractBean(images, { onRetry } = {}) {
   if (!images.length) throw new ExtractError('invalid', '사진을 먼저 선택해 주세요.');
+  const request = [
+    userMessage(images.length),
+    ...images.map(({ mimeType, data }) => ({ inlineData: { mimeType, data } })),
+  ];
   let text;
-  try {
-    const result = await getModel().generateContent([
-      userMessage(images.length),
-      ...images.map(({ mimeType, data }) => ({ inlineData: { mimeType, data } })),
-    ]);
-    text = result.response.text();
-  } catch (e) {
-    throw classify(e);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const result = await getModel().generateContent(request);
+      text = result.response.text();
+      break;
+    } catch (e) {
+      const err = classify(e);
+      const retryable = err.kind === 'busy' && !/timeout|timed out/i.test(String(e?.message));
+      if (!retryable || attempt >= RETRY_DELAYS_MS.length) throw err;
+      onRetry?.(attempt + 1);
+      await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+    }
   }
   const r = normalizeExtraction(text);
   if (!r.ok) {
