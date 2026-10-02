@@ -1,5 +1,7 @@
-// 원두 등록 화면 (수동 입력). 4단계에서 사진 AI 추출 결과를 setValues로 채운다.
+// 원두 등록 화면: 사진 → AI 추출로 폼을 채우고, 사용자가 확인·수정해 저장한다.
 import { COUNTRIES, PROCESSES, ROASTS, REPURCHASE } from '../constants/options.js';
+import { MAX_PHOTOS, extractBean, prepareImage } from '../ai/extract-bean.js';
+import { extractionToFormValues, filledFieldCount, suggestRoastDate } from '../beans/extraction.js';
 import {
   blendRatioSum,
   buildBeanDoc,
@@ -31,6 +33,19 @@ export function renderBeanForm(root, user) {
       <span class="topbar-spacer"></span>
     </header>
 
+    <section class="card photo-card">
+      <h2>사진으로 입력</h2>
+      <p class="muted">봉투 라벨, 정보 카드, 쇼핑몰 상세페이지 스크린샷을 최대 ${MAX_PHOTOS}장 올리면 AI가 읽어서 아래 칸을 채워요.</p>
+      <div class="photo-thumbs"></div>
+      <div class="row-2 photo-buttons">
+        <label class="btn-secondary file-btn">📷 촬영<input type="file" name="camera" accept="image/*" capture="environment" multiple hidden /></label>
+        <label class="btn-secondary file-btn">🖼️ 앨범<input type="file" name="gallery" accept="image/*" multiple hidden /></label>
+      </div>
+      <button type="button" class="btn-primary extract" disabled>사진에서 정보 읽기</button>
+      <p class="extract-status" role="status" aria-live="polite"></p>
+      <p class="privacy">⚠️ 사진은 Google Gemini로 보내지고 서비스 개선에 쓰일 수 있어요. 영수증·주소·전화번호 등 개인정보가 보이는 사진은 올리지 마세요. 사진은 앱에 저장되지 않아요.</p>
+    </section>
+
     <form class="bean-form" novalidate>
       <section class="card">
         <h2>기본 정보</h2>
@@ -61,7 +76,7 @@ export function renderBeanForm(root, user) {
           <select name="country">${options(ORIGIN_COUNTRIES, '', '선택')}</select>
           <small class="error"></small>
         </label>
-        <label class="field">
+        <label class="field" data-field="region">
           <span>지역</span>
           <input name="region" autocomplete="off" placeholder="예: 예가체프" />
         </label>
@@ -70,19 +85,19 @@ export function renderBeanForm(root, user) {
           <select name="process">${options(PROCESSES, '', '선택')}</select>
           <small class="error"></small>
         </label>
-        <label class="field">
+        <label class="field" data-field="processRaw">
           <span>가공방식 원문</span>
           <input name="processRaw" autocomplete="off" placeholder="예: 4일 무산소 내추럴" />
         </label>
         <details class="more">
           <summary>상세 정보 (선택)</summary>
-          <label class="field"><span>농장</span><input name="farm" autocomplete="off" /></label>
-          <label class="field"><span>품종</span><input name="variety" autocomplete="off" placeholder="예: Heirloom" /></label>
-          <label class="field"><span>원산지 원문 표기</span><input name="originRaw" autocomplete="off" placeholder="예: Ethiopia Yirgacheffe" /></label>
+          <label class="field" data-field="farm"><span>농장</span><input name="farm" autocomplete="off" /></label>
+          <label class="field" data-field="variety"><span>품종</span><input name="variety" autocomplete="off" placeholder="예: Heirloom" /></label>
+          <label class="field" data-field="originRaw"><span>원산지 원문 표기</span><input name="originRaw" autocomplete="off" placeholder="예: Ethiopia Yirgacheffe" /></label>
         </details>
       </section>
 
-      <section class="card blend-only" hidden>
+      <section class="card blend-only" data-field="blend" hidden>
         <h2>블렌드 구성</h2>
         <div class="blend-rows"></div>
         <button type="button" class="btn-secondary add-row">+ 구성 추가</button>
@@ -94,7 +109,7 @@ export function renderBeanForm(root, user) {
           <small class="muted">구성표가 없을 때만 직접 골라요.</small>
           <small class="error"></small>
         </label>
-        <label class="field">
+        <label class="field" data-field="originRaw">
           <span>원산지 원문 표기</span>
           <input name="blendOriginRaw" autocomplete="off" placeholder="예: Blend coffee" />
         </label>
@@ -107,18 +122,20 @@ export function renderBeanForm(root, user) {
           <div class="chips roast-chips" role="radiogroup" aria-label="로스팅 정도">
             ${ROASTS.map((r) => `<label class="chip"><input type="radio" name="roast" value="${esc(r)}" /><span>${esc(r)}</span></label>`).join('')}
           </div>
+          <small class="hint roast-raw" hidden></small>
           <small class="error"></small>
         </div>
         <label class="field" data-field="roastDate">
           <span>로스팅일</span>
           <input type="date" name="roastDate" />
+          <small class="hint roast-date-suggest" hidden></small>
           <small class="error"></small>
         </label>
       </section>
 
       <section class="card">
         <h2>맛 설명</h2>
-        <div class="field">
+        <div class="field" data-field="cupNotes">
           <span>컵노트</span>
           <div class="chips cupnote-chips"></div>
           <div class="inline-add">
@@ -126,7 +143,7 @@ export function renderBeanForm(root, user) {
             <button type="button" class="btn-secondary add-note">추가</button>
           </div>
         </div>
-        <label class="field">
+        <label class="field" data-field="description">
           <span>로스터리 설명</span>
           <textarea name="description" rows="3"></textarea>
         </label>
@@ -440,13 +457,134 @@ export function renderBeanForm(root, user) {
     first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  form.addEventListener('input', (e) => {
+  function onFieldEdited(e) {
     const f = e.target.closest('.field.invalid');
     if (f && !e.target.dataset.key) clearError(f);
+    // 사용자가 손댄 칸은 "확인 필요" 표시를 지운다
+    e.target.closest('.uncertain')?.classList.remove('uncertain');
+  }
+  form.addEventListener('input', onFieldEdited);
+  form.addEventListener('change', onFieldEdited);
+
+  // ---------- 사진 → AI 추출 ----------
+  let photos = []; // { file, url }
+  let extracting = false;
+  const statusEl = $('.extract-status');
+
+  function setStatus(message, kind = '') {
+    statusEl.textContent = message;
+    statusEl.className = `extract-status ${kind}`;
+  }
+
+  function renderPhotos() {
+    $('.photo-thumbs').innerHTML = photos.map((p, i) => `
+      <figure class="thumb">
+        <img src="${p.url}" alt="사진 ${i + 1}" />
+        <button type="button" data-index="${i}" aria-label="사진 ${i + 1} 빼기">×</button>
+      </figure>
+    `).join('');
+    $('.extract').disabled = photos.length === 0 || extracting;
+    root.querySelectorAll('.file-btn').forEach((b) => b.classList.toggle('disabled', photos.length >= MAX_PHOTOS));
+  }
+
+  function releasePhotos() {
+    photos.forEach((p) => URL.revokeObjectURL(p.url));
+    photos = [];
+  }
+
+  function addPhotos(fileList) {
+    const files = [...fileList].filter((f) => f.type.startsWith('image/'));
+    const room = MAX_PHOTOS - photos.length;
+    files.slice(0, room).forEach((file) => photos.push({ file, url: URL.createObjectURL(file) }));
+    if (files.length > room) setStatus(`사진은 원두 1개당 최대 ${MAX_PHOTOS}장까지예요.`, 'warn');
+    else setStatus('');
+    renderPhotos();
+  }
+
+  root.querySelectorAll('.file-btn input').forEach((input) => {
+    input.addEventListener('change', () => {
+      addPhotos(input.files);
+      input.value = ''; // 같은 사진을 다시 골라도 change가 오도록
+    });
   });
-  form.addEventListener('change', (e) => {
-    const f = e.target.closest('.field.invalid');
-    if (f && !e.target.dataset.key) clearError(f);
+
+  $('.photo-thumbs').addEventListener('click', (e) => {
+    const i = e.target.dataset.index;
+    if (i == null || extracting) return;
+    const [removed] = photos.splice(Number(i), 1);
+    URL.revokeObjectURL(removed.url);
+    renderPhotos();
+  });
+
+  /** AI가 확신하지 못한 항목을 강조한다 */
+  function markUncertain(fields) {
+    root.querySelectorAll('.uncertain').forEach((el) => el.classList.remove('uncertain'));
+    const alias = { origin: ['country', 'region'] };
+    for (const f of fields) {
+      for (const name of alias[f] ?? [f]) {
+        root.querySelectorAll(`[data-field="${name}"]`).forEach((el) => el.classList.add('uncertain'));
+      }
+    }
+  }
+
+  function showRoastHints(x) {
+    const rawEl = $('.roast-raw');
+    rawEl.hidden = !x.roastRaw;
+    rawEl.textContent = x.roastRaw ? `사진에서 읽은 근거: ${x.roastRaw}` : '';
+
+    const el = $('.roast-date-suggest');
+    el.hidden = true;
+    if (x.roastDate || !x.roastDateRaw) return;
+    const suggestion = suggestRoastDate(x.roastDateRaw);
+    el.hidden = false;
+    if (!suggestion) {
+      el.textContent = `사진의 날짜 표기: "${x.roastDateRaw}" — 로스팅일을 직접 입력해 주세요.`;
+      return;
+    }
+    el.innerHTML = `사진의 날짜 "${esc(x.roastDateRaw)}" → <strong>${suggestion}</strong>로 넣을까요? <button type="button" class="btn-link">넣기</button>`;
+    el.querySelector('button').addEventListener('click', () => {
+      field('roastDate').value = suggestion;
+      el.hidden = true;
+      $('[data-field="roastDate"]').classList.remove('uncertain');
+    });
+  }
+
+  /** 정리된 추출 결과(normalizeExtraction의 data)를 화면에 반영한다 */
+  function applyExtraction(x) {
+    if (!x.isCoffeeBean) {
+      setStatus('원두 사진이 아닌 것 같아요. 봉투 라벨이나 정보 카드가 잘 보이게 다시 찍어 주세요.', 'err');
+      return;
+    }
+    setValues(extractionToFormValues(x));
+    markUncertain(x.uncertainFields);
+    showRoastHints(x);
+    const n = filledFieldCount(x);
+    const check = root.querySelectorAll('.uncertain').length ? ' 노란색 칸은 꼭 확인해 주세요.' : '';
+    setStatus(`${n}개 항목을 채웠어요. 빠진 칸을 채우고 저장하세요.${check}`, 'ok');
+  }
+
+  $('.extract').addEventListener('click', async () => {
+    if (!photos.length || extracting) return;
+    extracting = true;
+    renderPhotos();
+    const btn = $('.extract');
+    btn.textContent = '읽는 중…';
+    try {
+      setStatus('사진을 준비하고 있어요…');
+      let images = await Promise.all(photos.map((p) => prepareImage(p.file)));
+      setStatus('AI가 사진을 읽고 있어요. 10~20초쯤 걸려요.');
+      const x = await extractBean(images);
+      images = null; // 보낸 사진 데이터는 바로 버린다
+
+      applyExtraction(x);
+    } catch (err) {
+      console.error('[AI 추출]', err);
+      setStatus(err.message || '사진을 읽지 못했어요. 직접 입력해 주세요.', 'err');
+    } finally {
+      extracting = false;
+      btn.textContent = '사진에서 정보 읽기';
+      renderPhotos();
+    }
   });
 
   // ---------- 저장 ----------
@@ -469,6 +607,7 @@ export function renderBeanForm(root, user) {
     btn.textContent = '저장 중…';
     try {
       await addBean(user.uid, buildBeanDoc(values));
+      releasePhotos();
       toast('원두를 저장했어요.');
       navigate('/');
     } catch (err) {
@@ -501,5 +640,8 @@ export function renderBeanForm(root, user) {
     })
     .catch((err) => console.error('[원두 목록]', err));
 
-  return Object.assign(() => { alive = false; }, { setValues, getValues });
+  return Object.assign(() => {
+    alive = false;
+    releasePhotos();
+  }, { setValues, getValues, applyExtraction });
 }

@@ -1,0 +1,108 @@
+// 사진 → Gemini → 원두 정보. 사진은 메모리에서만 다루고 어디에도 저장하지 않는다.
+import { getGenerativeModel } from 'firebase/ai';
+import { ai } from '../firebase.js';
+import { GEMINI_MODEL } from '../constants/ai.js';
+import { SYSTEM_INSTRUCTION, userMessage } from './bean-prompt.js';
+import { beanExtractionSchema } from './bean-schema.js';
+import { normalizeExtraction } from '../beans/extraction.js';
+
+export const MAX_PHOTOS = 4;
+const MAX_EDGE = 1024;
+const JPEG_QUALITY = 0.85;
+
+let model = null;
+function getModel() {
+  model ??= getGenerativeModel(
+    ai,
+    {
+      model: GEMINI_MODEL,
+      systemInstruction: SYSTEM_INSTRUCTION,
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: beanExtractionSchema,
+        temperature: 0, // 같은 사진이면 같은 결과가 나오도록
+      },
+    },
+    { timeout: 60_000 },
+  );
+  return model;
+}
+
+/**
+ * 사진 파일 → 긴 변 1024px JPEG(base64). EXIF 회전을 반영해 똑바로 선 사진으로 만든다.
+ * @returns {Promise<{ mimeType: 'image/jpeg', data: string }>}
+ */
+export async function prepareImage(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  try {
+    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+    const w = Math.round(bitmap.width * scale);
+    const h = Math.round(bitmap.height * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; // 투명 PNG 스크린샷 대비
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+    canvas.width = canvas.height = 0; // 메모리 해제
+    return { mimeType: 'image/jpeg', data: dataUrl.slice(dataUrl.indexOf(',') + 1), width: w, height: h };
+  } finally {
+    bitmap.close();
+  }
+}
+
+export class ExtractError extends Error {
+  /** kind: 'busy' | 'network' | 'denied' | 'blocked' | 'invalid' | 'unknown' */
+  constructor(kind, message, cause) {
+    super(message);
+    this.kind = kind;
+    this.cause = cause;
+  }
+}
+
+function classify(e) {
+  const msg = String(e?.message ?? e);
+  if (/timeout|timed out/i.test(msg)) {
+    return new ExtractError('busy', 'AI 응답이 너무 늦어요. 잠시 후 다시 시도해 주세요.', e);
+  }
+  if (/\b(503|500|429)\b|high demand|overloaded|RESOURCE_EXHAUSTED|UNAVAILABLE/i.test(msg)) {
+    return new ExtractError('busy', 'AI가 지금 바빠요. 잠시 후 다시 시도해 주세요.', e);
+  }
+  if (/\b403\b|PERMISSION_DENIED|app.?check/i.test(msg)) {
+    return new ExtractError('denied', 'AI 요청이 거부됐어요. (App Check 확인 필요)', e);
+  }
+  if (/SAFETY|blocked/i.test(msg)) {
+    return new ExtractError('blocked', '이 사진은 AI가 처리하지 못했어요. 다른 사진으로 시도해 주세요.', e);
+  }
+  if (/fetch|network/i.test(msg) || !navigator.onLine) {
+    return new ExtractError('network', '네트워크 연결을 확인하고 다시 시도해 주세요.', e);
+  }
+  return new ExtractError('unknown', '사진을 읽지 못했어요. 직접 입력해 주세요.', e);
+}
+
+/**
+ * 준비된 이미지들을 한 번의 요청으로 보내 원두 정보를 받는다.
+ * @param {{ mimeType: string, data: string }[]} images
+ * @returns {Promise<object>} normalizeExtraction을 거친 결과(data)
+ */
+export async function extractBean(images) {
+  if (!images.length) throw new ExtractError('invalid', '사진을 먼저 선택해 주세요.');
+  let text;
+  try {
+    const result = await getModel().generateContent([
+      userMessage(images.length),
+      ...images.map(({ mimeType, data }) => ({ inlineData: { mimeType, data } })),
+    ]);
+    text = result.response.text();
+  } catch (e) {
+    throw classify(e);
+  }
+  const r = normalizeExtraction(text);
+  if (!r.ok) {
+    console.warn('[AI 추출] 응답 형식 오류', r, text);
+    throw new ExtractError('invalid', 'AI 응답을 이해하지 못했어요. 다시 시도하거나 직접 입력해 주세요.');
+  }
+  return r.data;
+}
