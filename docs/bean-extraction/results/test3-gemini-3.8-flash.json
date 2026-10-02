@@ -1,0 +1,22 @@
+{
+  "isCoffeeBean": false,
+  "brand": null,
+  "name": null,
+  "isBlend": false,
+  "origin": null,
+  "originRaw": null,
+  "farm": null,
+  "variety": null,
+  "process": null,
+  "processRaw": null,
+  "roast": null,
+  "roastRaw": null,
+  "roastDate": null,
+  "roastDateRaw": null,
+  "cupNotes": [],
+  "description": null,
+  "blend": null,
+  "weightG": null,
+  "price": null,
+  "uncertainFields": []
+}

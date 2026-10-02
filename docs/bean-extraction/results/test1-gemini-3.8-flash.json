@@ -1,0 +1,26 @@
+{
+  "isCoffeeBean": true,
+  "brand": "Identity Coffee Lab",
+  "name": "No.2 Mid-century",
+  "isBlend": true,
+  "origin": null,
+  "originRaw": "Blend coffee",
+  "farm": null,
+  "variety": null,
+  "process": null,
+  "processRaw": null,
+  "roast": "미디엄",
+  "roastRaw": "슬라이더 MEDIUM 위치, 미디움 로스팅 표기",
+  "roastDate": null,
+  "roastDateRaw": null,
+  "cupNotes": ["Apricot", "Raspberry", "Grape", "Clean"],
+  "description": "잘 익은 과일들이 연상되는 새콤달콤한 플레이버와 밝은 산미가 조화롭게 표현되는 미디움 로스팅의 블렌드로, 깔끔하고 청량감있는 여운을 남겨줍니다.",
+  "blend": [
+    {"country": "에티오피아", "region": "예가체프 아리차", "grade": "G1", "process": "내추럴", "processRaw": "내추럴", "ratio": 40},
+    {"country": "에티오피아", "region": "케라모 산타와네", "grade": "G1", "process": "내추럴", "processRaw": "내추럴", "ratio": 40},
+    {"country": "에티오피아", "region": "젤라나 아바야", "grade": null, "process": "무산소 발효", "processRaw": "4일 무산소 내추럴", "ratio": 20}
+  ],
+  "weightG": 500,
+  "price": null,
+  "uncertainFields": []
+}

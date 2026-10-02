@@ -1,0 +1,22 @@
+{
+  "isCoffeeBean": true,
+  "brand": "Identity Coffee Lab",
+  "name": "No.2 Mid-century",
+  "isBlend": true,
+  "origin": null,
+  "originRaw": "Blend coffee",
+  "farm": null,
+  "variety": null,
+  "process": null,
+  "processRaw": null,
+  "roast": null,
+  "roastRaw": null,
+  "roastDate": null,
+  "roastDateRaw": null,
+  "cupNotes": ["Apricot", "Raspberry", "Grape", "Clean"],
+  "description": "Mid-Century Blend features sweet and sour notes of ripe fruit and a bright acidity that is followed by a clean and fresh aftertaste.",
+  "blend": null,
+  "weightG": 500,
+  "price": null,
+  "uncertainFields": []
+}
