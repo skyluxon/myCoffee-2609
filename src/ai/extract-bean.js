@@ -54,7 +54,7 @@ export async function prepareImage(file) {
 }
 
 export class ExtractError extends Error {
-  /** kind: 'busy' | 'network' | 'denied' | 'blocked' | 'invalid' | 'unknown' */
+  /** kind: 'quota' | 'busy' | 'network' | 'denied' | 'blocked' | 'invalid' | 'unknown' */
   constructor(kind, message, cause) {
     super(message);
     this.kind = kind;
@@ -64,10 +64,14 @@ export class ExtractError extends Error {
 
 function classify(e) {
   const msg = String(e?.message ?? e);
+  // 무료 등급 하루 한도(모델별 요청 수) 초과. 다시 시도해도 소용없으니 재시도하지 않는다.
+  if (/quota|RESOURCE_EXHAUSTED|\b429\b/i.test(msg)) {
+    return new ExtractError('quota', '오늘 쓸 수 있는 AI 사용량을 다 썼어요. 내일 다시 시도하거나 직접 입력해 주세요.', e);
+  }
   if (/timeout|timed out/i.test(msg)) {
     return new ExtractError('busy', 'AI 응답이 너무 늦어요. 잠시 후 다시 시도해 주세요.', e);
   }
-  if (/\b(503|500|429)\b|high demand|overloaded|RESOURCE_EXHAUSTED|UNAVAILABLE/i.test(msg)) {
+  if (/\b(503|500)\b|high demand|overloaded|UNAVAILABLE/i.test(msg)) {
     return new ExtractError('busy', 'AI가 지금 바빠요. 잠시 후 다시 시도해 주세요.', e);
   }
   if (/\b403\b|PERMISSION_DENIED|app.?check/i.test(msg)) {
@@ -82,7 +86,7 @@ function classify(e) {
   return new ExtractError('unknown', '사진을 읽지 못했어요. 직접 입력해 주세요.', e);
 }
 
-// 과부하(500/503/429)로 바로 거절된 경우에만 다시 시도한다. 시간 초과는 다시 시도하지 않는다.
+// 과부하(500/503)로 바로 거절된 경우에만 다시 시도한다. 시간 초과는 다시 시도하지 않는다.
 const RETRY_DELAYS_MS = [3_000, 8_000];
 
 /**
