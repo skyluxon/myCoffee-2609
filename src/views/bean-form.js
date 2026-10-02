@@ -1,0 +1,505 @@
+// 원두 등록 화면 (수동 입력). 4단계에서 사진 AI 추출 결과를 setValues로 채운다.
+import { COUNTRIES, PROCESSES, ROASTS, REPURCHASE } from '../constants/options.js';
+import {
+  blendRatioSum,
+  buildBeanDoc,
+  isBlendRatioOk,
+  isSameBean,
+  representativeOrigin,
+  representativeProcess,
+  suggestExistingBrand,
+  toDateInput,
+  validateBean,
+} from '../beans/bean.js';
+import { addBean, loadBeans, recentValues, toDate } from '../beans/repo.js';
+import { esc, options, toast } from '../lib/dom.js';
+import { navigate } from '../router.js';
+
+const ORIGIN_COUNTRIES = COUNTRIES.filter((c) => c !== '블렌드');
+
+const emptyBlendRow = () => ({ country: '', region: '', grade: '', process: '', processRaw: '', ratio: '' });
+
+export function renderBeanForm(root, user) {
+  let beans = [];
+  let blendRows = [];
+  let saving = false;
+
+  root.innerHTML = `
+    <header class="topbar">
+      <button type="button" class="btn-text back" aria-label="뒤로">‹ 뒤로</button>
+      <h1>원두 등록</h1>
+      <span class="topbar-spacer"></span>
+    </header>
+
+    <form class="bean-form" novalidate>
+      <section class="card">
+        <h2>기본 정보</h2>
+        <label class="field" data-field="brand">
+          <span>브랜드 <em>*</em></span>
+          <input name="brand" list="brand-list" autocomplete="off" placeholder="로스터리·브랜드" />
+          <datalist id="brand-list"></datalist>
+          <small class="hint brand-suggest" hidden></small>
+          <small class="error"></small>
+        </label>
+        <label class="field" data-field="name">
+          <span>상품명 <em>*</em></span>
+          <input name="name" autocomplete="off" placeholder="예: No.2 Mid-century" />
+          <small class="error"></small>
+        </label>
+        <div class="same-bean" hidden></div>
+
+        <div class="segmented" role="radiogroup" aria-label="원두 종류">
+          <label><input type="radio" name="isBlend" value="false" checked /><span>싱글 오리진</span></label>
+          <label><input type="radio" name="isBlend" value="true" /><span>블렌드</span></label>
+        </div>
+      </section>
+
+      <section class="card single-only">
+        <h2>원산지</h2>
+        <label class="field" data-field="country">
+          <span>원산지 <em>*</em></span>
+          <select name="country">${options(ORIGIN_COUNTRIES, '', '선택')}</select>
+          <small class="error"></small>
+        </label>
+        <label class="field">
+          <span>지역</span>
+          <input name="region" autocomplete="off" placeholder="예: 예가체프" />
+        </label>
+        <label class="field" data-field="process">
+          <span>가공방식 <em>*</em></span>
+          <select name="process">${options(PROCESSES, '', '선택')}</select>
+          <small class="error"></small>
+        </label>
+        <label class="field">
+          <span>가공방식 원문</span>
+          <input name="processRaw" autocomplete="off" placeholder="예: 4일 무산소 내추럴" />
+        </label>
+        <details class="more">
+          <summary>상세 정보 (선택)</summary>
+          <label class="field"><span>농장</span><input name="farm" autocomplete="off" /></label>
+          <label class="field"><span>품종</span><input name="variety" autocomplete="off" placeholder="예: Heirloom" /></label>
+          <label class="field"><span>원산지 원문 표기</span><input name="originRaw" autocomplete="off" placeholder="예: Ethiopia Yirgacheffe" /></label>
+        </details>
+      </section>
+
+      <section class="card blend-only" hidden>
+        <h2>블렌드 구성</h2>
+        <div class="blend-rows"></div>
+        <button type="button" class="btn-secondary add-row">+ 구성 추가</button>
+        <p class="blend-summary muted"></p>
+        <small class="error blend-warning"></small>
+        <label class="field blend-process" data-field="process">
+          <span>대표 가공방식 <em>*</em></span>
+          <select name="blendProcess">${options(PROCESSES, '', '선택')}</select>
+          <small class="muted">구성표가 없을 때만 직접 골라요.</small>
+          <small class="error"></small>
+        </label>
+        <label class="field">
+          <span>원산지 원문 표기</span>
+          <input name="blendOriginRaw" autocomplete="off" placeholder="예: Blend coffee" />
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>로스팅</h2>
+        <div class="field" data-field="roast">
+          <span>로스팅 정도 <em>*</em></span>
+          <div class="chips roast-chips" role="radiogroup" aria-label="로스팅 정도">
+            ${ROASTS.map((r) => `<label class="chip"><input type="radio" name="roast" value="${esc(r)}" /><span>${esc(r)}</span></label>`).join('')}
+          </div>
+          <small class="error"></small>
+        </div>
+        <label class="field" data-field="roastDate">
+          <span>로스팅일</span>
+          <input type="date" name="roastDate" />
+          <small class="error"></small>
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>맛 설명</h2>
+        <div class="field">
+          <span>컵노트</span>
+          <div class="chips cupnote-chips"></div>
+          <div class="inline-add">
+            <input name="cupNoteInput" autocomplete="off" placeholder="입력 후 추가 (쉼표로 여러 개)" enterkeyhint="done" />
+            <button type="button" class="btn-secondary add-note">추가</button>
+          </div>
+        </div>
+        <label class="field">
+          <span>로스터리 설명</span>
+          <textarea name="description" rows="3"></textarea>
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>구매 정보</h2>
+        <label class="field" data-field="purchaseDate">
+          <span>구매일 <em>*</em></span>
+          <input type="date" name="purchaseDate" />
+          <small class="error"></small>
+        </label>
+        <label class="field">
+          <span>구매처</span>
+          <input name="shop" list="shop-list" autocomplete="off" placeholder="예: 스마트스토어" />
+          <datalist id="shop-list"></datalist>
+        </label>
+        <div class="row-2">
+          <label class="field" data-field="weightG">
+            <span>중량 (g)</span>
+            <input name="weightG" type="number" inputmode="numeric" min="1" step="any" />
+            <small class="error"></small>
+          </label>
+          <label class="field" data-field="price">
+            <span>가격 (원)</span>
+            <input name="price" type="number" inputmode="numeric" min="0" step="any" />
+            <small class="error"></small>
+          </label>
+        </div>
+      </section>
+
+      <div class="sticky-actions">
+        <button type="submit" class="btn-primary save">저장</button>
+      </div>
+    </form>
+  `;
+
+  const form = root.querySelector('form');
+  const $ = (sel) => root.querySelector(sel);
+  const field = (name) => form.elements[name];
+  let cupNotes = [];
+
+  // ---------- 블렌드 / 싱글 전환 ----------
+  function isBlend() {
+    return form.querySelector('input[name="isBlend"]:checked').value === 'true';
+  }
+
+  function updateMode() {
+    const blend = isBlend();
+    $('.single-only').hidden = blend;
+    $('.blend-only').hidden = !blend;
+    updateBlendSummary();
+  }
+
+  form.querySelectorAll('input[name="isBlend"]').forEach((r) => r.addEventListener('change', updateMode));
+
+  // ---------- 블렌드 구성 행 ----------
+  function renderBlendRows() {
+    $('.blend-rows').innerHTML = blendRows.map((b, i) => `
+      <div class="blend-row" data-index="${i}">
+        <div class="blend-row-head">
+          <strong>구성 ${i + 1}</strong>
+          <button type="button" class="btn-text remove-row" aria-label="구성 ${i + 1} 삭제">삭제</button>
+        </div>
+        <div class="row-2">
+          <label class="field" data-field="blend.${i}.country">
+            <span>원산지 <em>*</em></span>
+            <select data-key="country">${options(ORIGIN_COUNTRIES, b.country, '선택')}</select>
+            <small class="error"></small>
+          </label>
+          <label class="field" data-field="blend.${i}.ratio">
+            <span>비율 (%) <em>*</em></span>
+            <input data-key="ratio" type="number" inputmode="decimal" min="0" max="100" step="any" value="${esc(b.ratio)}" />
+            <small class="error"></small>
+          </label>
+        </div>
+        <div class="row-2">
+          <label class="field">
+            <span>지역</span>
+            <input data-key="region" autocomplete="off" value="${esc(b.region)}" />
+          </label>
+          <label class="field">
+            <span>등급</span>
+            <input data-key="grade" autocomplete="off" placeholder="예: G1" value="${esc(b.grade)}" />
+          </label>
+        </div>
+        <div class="row-2">
+          <label class="field" data-field="blend.${i}.process">
+            <span>가공방식 <em>*</em></span>
+            <select data-key="process">${options(PROCESSES, b.process, '선택')}</select>
+            <small class="error"></small>
+          </label>
+          <label class="field">
+            <span>가공방식 원문</span>
+            <input data-key="processRaw" autocomplete="off" value="${esc(b.processRaw)}" />
+          </label>
+        </div>
+      </div>
+    `).join('');
+    updateBlendSummary();
+  }
+
+  $('.blend-rows').addEventListener('input', (e) => {
+    const rowEl = e.target.closest('.blend-row');
+    const key = e.target.dataset.key;
+    if (!rowEl || !key) return;
+    blendRows[Number(rowEl.dataset.index)][key] = e.target.value;
+    clearError(e.target.closest('.field'));
+    updateBlendSummary();
+  });
+
+  $('.blend-rows').addEventListener('click', (e) => {
+    if (!e.target.classList.contains('remove-row')) return;
+    blendRows.splice(Number(e.target.closest('.blend-row').dataset.index), 1);
+    renderBlendRows();
+  });
+
+  $('.add-row').addEventListener('click', () => {
+    blendRows.push(emptyBlendRow());
+    renderBlendRows();
+    $('.blend-rows .blend-row:last-child select')?.focus();
+  });
+
+  function filledRows() {
+    return blendRows.filter((b) => b.country || b.process || b.ratio !== '' || b.region || b.grade || b.processRaw);
+  }
+
+  function updateBlendSummary() {
+    const rows = filledRows();
+    const hasRows = rows.length > 0;
+    $('.blend-process').hidden = hasRows;
+    if (!hasRows) {
+      $('.blend-summary').textContent = '구성표가 있으면 구성 추가로 입력하세요. 없으면 원산지는 "블렌드"로 저장돼요.';
+      $('.blend-warning').textContent = '';
+      return;
+    }
+    const complete = rows.filter((b) => b.country && b.process);
+    const origin = complete.length ? representativeOrigin(complete) : '—';
+    const process = complete.length ? representativeProcess(complete) ?? '—' : '—';
+    $('.blend-summary').textContent = `대표 원산지: ${origin} · 대표 가공방식: ${process} · 비율 합계 ${blendRatioSum(rows)}%`;
+    $('.blend-warning').textContent = isBlendRatioOk(rows) ? '' : '비율 합계가 100%가 아니에요.';
+  }
+
+  // ---------- 컵노트 칩 ----------
+  function renderCupNotes() {
+    $('.cupnote-chips').innerHTML = cupNotes.map((n, i) => `
+      <span class="chip chip-removable">${esc(n)}<button type="button" data-index="${i}" aria-label="${esc(n)} 삭제">×</button></span>
+    `).join('');
+  }
+
+  function addCupNotes() {
+    const input = field('cupNoteInput');
+    const added = input.value.split(',').map((s) => s.trim()).filter(Boolean);
+    for (const n of added) if (!cupNotes.includes(n)) cupNotes.push(n);
+    input.value = '';
+    renderCupNotes();
+  }
+
+  $('.add-note').addEventListener('click', addCupNotes);
+  field('cupNoteInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addCupNotes();
+    }
+  });
+  $('.cupnote-chips').addEventListener('click', (e) => {
+    const i = e.target.dataset.index;
+    if (i == null) return;
+    cupNotes.splice(Number(i), 1);
+    renderCupNotes();
+  });
+
+  // ---------- 브랜드 표기 제안 · 같은 원두 안내 ----------
+  function updateBrandSuggest() {
+    const el = $('.brand-suggest');
+    const existing = recentValues(beans, 'brand');
+    const suggestion = suggestExistingBrand(field('brand').value, existing);
+    el.hidden = !suggestion;
+    if (suggestion) {
+      el.innerHTML = `기존 표기 <strong>${esc(suggestion)}</strong>로 바꿀까요? <button type="button" class="btn-link">바꾸기</button>`;
+      el.querySelector('button').addEventListener('click', () => {
+        field('brand').value = suggestion;
+        el.hidden = true;
+        updateSameBean();
+      });
+    }
+  }
+
+  function updateSameBean() {
+    const el = $('.same-bean');
+    const brand = field('brand').value;
+    const name = field('name').value;
+    const prev = brand.trim() && name.trim()
+      ? beans.filter((b) => isSameBean(b, { brand, name }))
+        .sort((a, b) => (toDate(b.purchaseDate)?.getTime() ?? 0) - (toDate(a.purchaseDate)?.getTime() ?? 0))
+      : [];
+    el.hidden = prev.length === 0;
+    if (!prev.length) return;
+    const last = prev[0];
+    const date = toDate(last.purchaseDate);
+    const review = prev.find((b) => b.review)?.review;
+    const rep = review && REPURCHASE.find((r) => r.value === review.repurchase);
+    el.innerHTML = `
+      <p><strong>이전에 산 원두예요</strong> · ${prev.length}번 구매${date ? `, 최근 ${toDateInput(date)}` : ''}</p>
+      ${review ? `
+        <ul class="review-brief">
+          ${rep ? `<li>${rep.emoji} ${esc(rep.label)}</li>` : ''}
+          ${review.rating ? `<li>평점 ${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}</li>` : ''}
+          ${review.summary ? `<li>“${esc(review.summary)}”</li>` : ''}
+          ${review.nextTime ? `<li>다음엔: ${esc(review.nextTime)}</li>` : ''}
+        </ul>` : '<p class="muted">아직 남긴 총평이 없어요.</p>'}
+    `;
+  }
+
+  field('brand').addEventListener('change', () => { updateBrandSuggest(); updateSameBean(); });
+  field('name').addEventListener('change', updateSameBean);
+
+  // ---------- 값 읽기·채우기 ----------
+  function getValues() {
+    const blend = isBlend();
+    return {
+      brand: field('brand').value,
+      name: field('name').value,
+      isBlend: blend,
+      country: field('country').value,
+      region: field('region').value,
+      originRaw: blend ? field('blendOriginRaw').value : field('originRaw').value,
+      farm: blend ? '' : field('farm').value,
+      variety: blend ? '' : field('variety').value,
+      process: blend ? field('blendProcess').value : field('process').value,
+      processRaw: blend ? '' : field('processRaw').value,
+      roast: form.querySelector('input[name="roast"]:checked')?.value ?? '',
+      roastDate: field('roastDate').value,
+      cupNotes: [...cupNotes],
+      description: field('description').value,
+      blend: blend ? blendRows.map((b) => ({ ...b })) : [],
+      weightG: field('weightG').value,
+      price: field('price').value,
+      shop: field('shop').value,
+      purchaseDate: field('purchaseDate').value,
+    };
+  }
+
+  /** AI 추출 결과(schema.json 모양)나 기존 값으로 폼을 채운다. 없는 키는 건드리지 않는다. */
+  function setValues(v) {
+    const set = (name, value) => { if (value !== undefined) field(name).value = value ?? ''; };
+    set('brand', v.brand);
+    set('name', v.name);
+    if (v.isBlend !== undefined) {
+      form.querySelector(`input[name="isBlend"][value="${v.isBlend ? 'true' : 'false'}"]`).checked = true;
+    }
+    if (v.origin !== undefined) {
+      set('country', v.origin?.country && ORIGIN_COUNTRIES.includes(v.origin.country) ? v.origin.country : '');
+      set('region', v.origin?.region);
+    }
+    set('country', v.country);
+    set('region', v.region);
+    set(v.isBlend ? 'blendOriginRaw' : 'originRaw', v.originRaw);
+    set('farm', v.farm);
+    set('variety', v.variety);
+    set(v.isBlend ? 'blendProcess' : 'process', v.process);
+    set('processRaw', v.processRaw);
+    if (v.roast !== undefined) {
+      form.querySelectorAll('input[name="roast"]').forEach((r) => { r.checked = r.value === v.roast; });
+    }
+    set('roastDate', v.roastDate);
+    if (v.cupNotes !== undefined) {
+      cupNotes = [...new Set((v.cupNotes ?? []).filter(Boolean))];
+      renderCupNotes();
+    }
+    set('description', v.description);
+    if (v.blend !== undefined) {
+      blendRows = (v.blend ?? []).map((b) => ({
+        country: b.country && ORIGIN_COUNTRIES.includes(b.country) ? b.country : '',
+        region: b.region ?? '',
+        grade: b.grade ?? '',
+        process: b.process ?? '',
+        processRaw: b.processRaw ?? '',
+        ratio: b.ratio ?? '',
+      }));
+      renderBlendRows();
+    }
+    set('weightG', v.weightG);
+    set('price', v.price);
+    set('shop', v.shop);
+    set('purchaseDate', v.purchaseDate);
+    updateMode();
+    updateBrandSuggest();
+    updateSameBean();
+  }
+
+  // ---------- 검증 표시 ----------
+  function clearError(fieldEl) {
+    if (!fieldEl) return;
+    fieldEl.classList.remove('invalid');
+    const e = fieldEl.querySelector(':scope > .error');
+    if (e) e.textContent = '';
+  }
+
+  function showErrors(errors) {
+    root.querySelectorAll('.field.invalid').forEach(clearError);
+    let first = null;
+    for (const { field: name, message } of errors) {
+      const el = [...root.querySelectorAll(`[data-field="${name}"]`)].find((f) => !f.closest('[hidden]'));
+      if (!el) continue;
+      el.classList.add('invalid');
+      const e = el.querySelector(':scope > .error');
+      if (e) e.textContent = message;
+      first ??= el;
+    }
+    first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  form.addEventListener('input', (e) => {
+    const f = e.target.closest('.field.invalid');
+    if (f && !e.target.dataset.key) clearError(f);
+  });
+  form.addEventListener('change', (e) => {
+    const f = e.target.closest('.field.invalid');
+    if (f && !e.target.dataset.key) clearError(f);
+  });
+
+  // ---------- 저장 ----------
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (saving) return;
+    if (field('cupNoteInput').value.trim()) addCupNotes(); // 추가 버튼을 안 누르고 저장한 경우
+
+    const values = getValues();
+    const { errors, warnings } = validateBean(values);
+    if (errors.length) {
+      showErrors(errors);
+      return;
+    }
+    if (warnings.length && !confirm(`${warnings.map((w) => w.message).join('\n')}\n\n그래도 저장할까요?`)) return;
+
+    saving = true;
+    const btn = $('.save');
+    btn.disabled = true;
+    btn.textContent = '저장 중…';
+    try {
+      await addBean(user.uid, buildBeanDoc(values));
+      toast('원두를 저장했어요.');
+      navigate('/');
+    } catch (err) {
+      console.error('[원두 저장]', err);
+      toast('저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      saving = false;
+      btn.disabled = false;
+      btn.textContent = '저장';
+    }
+  });
+
+  $('.back').addEventListener('click', () => {
+    if (history.length > 1) history.back();
+    else navigate('/');
+  });
+
+  // ---------- 초기값 · 자동완성 ----------
+  field('purchaseDate').value = toDateInput(new Date());
+  updateMode();
+
+  let alive = true;
+  loadBeans(user.uid)
+    .then((list) => {
+      if (!alive) return;
+      beans = list;
+      $('#brand-list').innerHTML = recentValues(beans, 'brand').map((b) => `<option value="${esc(b)}">`).join('');
+      $('#shop-list').innerHTML = recentValues(beans, 'shop').map((s) => `<option value="${esc(s)}">`).join('');
+      updateBrandSuggest();
+      updateSameBean();
+    })
+    .catch((err) => console.error('[원두 목록]', err));
+
+  return Object.assign(() => { alive = false; }, { setValues, getValues });
+}

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:emu": "vite --mode emulator --port 5174",
+    "emulators": "firebase emulators:start --only auth,firestore --project mycoffee-2609",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run --exclude \"tests/rules/**\"",
