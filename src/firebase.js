@@ -22,8 +22,10 @@ const firebaseConfig = {
 export const app = initializeApp(firebaseConfig);
 
 // 로컬 개발에서만 디버그 토큰 사용. 배포 빌드에서는 이 블록이 통째로 제거된다.
+// .env.local에 콘솔에서 생성한 토큰이 있으면 그 값을 쓰고(모든 브라우저 공통),
+// 없으면 true로 두어 SDK가 브라우저별 토큰을 만들어 콘솔에 출력하게 한다.
 if (import.meta.env.DEV) {
-  self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+  self.FIREBASE_APPCHECK_DEBUG_TOKEN = import.meta.env.VITE_APPCHECK_DEBUG_TOKEN || true;
 }
 
 export const appCheck = initializeAppCheck(app, {
