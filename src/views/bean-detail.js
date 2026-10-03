@@ -1,7 +1,9 @@
 // 원두 상세: 사진에서 읽은 정보 + 구매 정보, 수정·삭제
-// (남은 양·다 마심·총평은 7단계, 이 원두로 만든 레시피 목록은 6단계에서 붙인다)
+// (남은 양·다 마심·총평은 7단계에서 붙인다)
 import { REPURCHASE, processLabel } from '../constants/options.js';
 import { deleteBean, getBean } from '../beans/repo.js';
+import { loadBrews, sortBrewsNewest } from '../brews/repo.js';
+import { brewRow } from './brews.js';
 import { daysSinceRoast, formatDate, formatPrice, pricePer100g } from '../beans/view-model.js';
 import { esc, toast } from '../lib/dom.js';
 import { back, navigate } from '../router.js';
@@ -41,8 +43,8 @@ export function renderBeanDetail(root, user, { id }) {
   root.innerHTML = '<p class="muted center">불러오는 중…</p>';
   let alive = true;
 
-  getBean(user.uid, id)
-    .then((bean) => {
+  Promise.all([getBean(user.uid, id), loadBrews(user.uid)])
+    .then(([bean, allBrews]) => {
       if (!alive) return;
       if (!bean) {
         root.innerHTML = `
@@ -51,14 +53,14 @@ export function renderBeanDetail(root, user, { id }) {
         root.querySelector('.back').addEventListener('click', () => navigate('/'));
         return;
       }
-      render(bean);
+      render(bean, sortBrewsNewest(allBrews.filter((b) => b.beanId === bean.id)));
     })
     .catch((err) => {
       console.error('[원두 상세]', err);
       if (alive) root.innerHTML = '<p class="err center">원두 정보를 불러오지 못했어요.</p>';
     });
 
-  function render(bean) {
+  function render(bean, brews) {
     const isBlend = bean.origin?.country === '블렌드' || !!bean.blend?.length;
     const rep = REPURCHASE.find((r) => r.value === bean.review?.repurchase);
     const per100 = pricePer100g(bean.price, bean.weightG);
@@ -77,6 +79,13 @@ export function renderBeanDetail(root, user, { id }) {
           ${isBlend ? '<span class="tag">블렌드</span>' : ''}
           ${rep ? `<span class="tag">${rep.emoji} ${esc(rep.label)}</span>` : ''}
         </div>
+      </section>
+
+      <section class="card">
+        <h2>레시피</h2>
+        ${brews.length ? `<ul class="brew-list">${brews.slice(0, 5).map((b) => brewRow(b)).join('')}</ul>` : '<p class="muted">아직 저장한 레시피가 없어요.</p>'}
+        ${brews.length > 5 ? '<p class="small"><a href="#/brews">전체 기록 보기</a></p>' : ''}
+        <button type="button" class="btn-primary make-recipe">레시피 만들기</button>
       </section>
 
       <section class="card">
@@ -117,9 +126,11 @@ export function renderBeanDetail(root, user, { id }) {
     `;
 
     root.querySelector('.back').addEventListener('click', () => back('/'));
+    root.querySelector('.make-recipe').addEventListener('click', () => navigate(`/beans/${encodeURIComponent(bean.id)}/recipe`));
     root.querySelector('.edit').addEventListener('click', () => navigate(`/beans/${encodeURIComponent(bean.id)}/edit`));
     root.querySelector('.delete').addEventListener('click', async (e) => {
-      if (!confirm(`"${bean.brand} ${bean.name}"을(를) 삭제할까요?\n삭제하면 되돌릴 수 없어요.`)) return;
+      const note = brews.length ? `\n이 원두로 저장한 레시피 ${brews.length}개는 기록에 남아요.` : '';
+      if (!confirm(`"${bean.brand} ${bean.name}"을(를) 삭제할까요?\n삭제하면 되돌릴 수 없어요.${note}`)) return;
       e.target.disabled = true;
       try {
         await deleteBean(user.uid, bean.id);

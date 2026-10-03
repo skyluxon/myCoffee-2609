@@ -35,7 +35,10 @@ export function renderBeanList(root, user) {
   root.innerHTML = `
     <header class="topbar">
       <h1>☕ 내 원두</h1>
-      <button id="logout" class="btn-text">로그아웃</button>
+      <span class="topbar-actions">
+        <a class="btn-text" href="#/brews">기록</a>
+        <button id="logout" class="btn-text">로그아웃</button>
+      </span>
     </header>
     <div class="segmented tabs" role="tablist" aria-label="원두 상태">
       <label><input type="radio" name="tab" value="active" /><span>마시는 중 <b class="count-active"></b></span></label>
