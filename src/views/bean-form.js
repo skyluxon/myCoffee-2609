@@ -1,5 +1,5 @@
 // 원두 등록 화면: 사진 → AI 추출로 폼을 채우고, 사용자가 확인·수정해 저장한다.
-import { COUNTRIES, PROCESSES, ROASTS, REPURCHASE } from '../constants/options.js';
+import { COUNTRIES, PROCESSES, ROASTS, REPURCHASE, UNKNOWN_PROCESS, processLabel } from '../constants/options.js';
 import { MAX_PHOTOS, extractBean, prepareImage } from '../ai/extract-bean.js';
 import { extractionToFormValues, filledFieldCount, suggestRoastDate } from '../beans/extraction.js';
 import {
@@ -18,6 +18,7 @@ import { esc, options, toast } from '../lib/dom.js';
 import { navigate } from '../router.js';
 
 const ORIGIN_COUNTRIES = COUNTRIES.filter((c) => c !== '블렌드');
+const PROCESS_CHOICES = [...PROCESSES, UNKNOWN_PROCESS];
 
 const emptyBlendRow = () => ({ country: '', region: '', grade: '', process: '', processRaw: '', ratio: '' });
 
@@ -82,7 +83,7 @@ export function renderBeanForm(root, user) {
         </label>
         <label class="field" data-field="process">
           <span>가공방식 <em>*</em></span>
-          <select name="process">${options(PROCESSES, '', '선택')}</select>
+          <select name="process">${options(PROCESS_CHOICES, '', '선택')}</select>
           <small class="error"></small>
         </label>
         <label class="field" data-field="processRaw">
@@ -105,7 +106,7 @@ export function renderBeanForm(root, user) {
         <small class="error blend-warning"></small>
         <label class="field blend-process" data-field="process">
           <span>대표 가공방식 <em>*</em></span>
-          <select name="blendProcess">${options(PROCESSES, '', '선택')}</select>
+          <select name="blendProcess">${options(PROCESS_CHOICES, '', '선택')}</select>
           <small class="muted">구성표가 없을 때만 직접 골라요.</small>
           <small class="error"></small>
         </label>
@@ -233,7 +234,7 @@ export function renderBeanForm(root, user) {
         <div class="row-2">
           <label class="field" data-field="blend.${i}.process">
             <span>가공방식 <em>*</em></span>
-            <select data-key="process">${options(PROCESSES, b.process, '선택')}</select>
+            <select data-key="process">${options(PROCESS_CHOICES, b.process, '선택')}</select>
             <small class="error"></small>
           </label>
           <label class="field">
@@ -282,7 +283,7 @@ export function renderBeanForm(root, user) {
     }
     const complete = rows.filter((b) => b.country && b.process);
     const origin = complete.length ? representativeOrigin(complete) : '—';
-    const process = complete.length ? representativeProcess(complete) ?? '—' : '—';
+    const process = complete.length ? processLabel(representativeProcess(complete)) : '—';
     $('.blend-summary').textContent = `대표 원산지: ${origin} · 대표 가공방식: ${process} · 비율 합계 ${blendRatioSum(rows)}%`;
     $('.blend-warning').textContent = isBlendRatioOk(rows) ? '' : '비율 합계가 100%가 아니에요.';
   }
@@ -420,7 +421,7 @@ export function renderBeanForm(root, user) {
         country: b.country && ORIGIN_COUNTRIES.includes(b.country) ? b.country : '',
         region: b.region ?? '',
         grade: b.grade ?? '',
-        process: b.process ?? '',
+        process: b.process === null ? UNKNOWN_PROCESS : b.process ?? '',
         processRaw: b.processRaw ?? '',
         ratio: b.ratio ?? '',
       }));

@@ -86,6 +86,27 @@ describe('블렌드 대표값 규칙', () => {
     expect(representativeProcess(blend)).toBe('워시드');
   });
 
+  it('미상(null)도 하나의 값으로 합산: 미상이 가장 크면 대표값도 미상', () => {
+    const noSurprise = [
+      { country: '인도', process: null, ratio: 40 },
+      { country: '온두라스', process: null, ratio: 40 },
+      { country: '에티오피아', process: null, ratio: 20 },
+    ];
+    expect(representativeOrigin(noSurprise)).toBe('블렌드');
+    expect(representativeProcess(noSurprise)).toBeNull();
+    // 폼 값 "미상"도 같은 뜻
+    expect(representativeProcess(noSurprise.map((b) => ({ ...b, process: '미상' })))).toBeNull();
+    // 알려진 가공방식이 더 크면 그 값
+    expect(representativeProcess([
+      { country: '브라질', process: '내추럴', ratio: 60 },
+      { country: '인도', process: null, ratio: 40 },
+    ])).toBe('내추럴');
+    expect(representativeProcess([
+      { country: '브라질', process: '내추럴', ratio: 30 },
+      { country: '인도', process: '미상', ratio: 70 },
+    ])).toBeNull();
+  });
+
   it('구성표가 없으면 원산지는 블렌드, 가공방식은 계산하지 않음', () => {
     expect(representativeOrigin(null)).toBe('블렌드');
     expect(representativeProcess([])).toBeNull();
@@ -152,10 +173,17 @@ describe('검증', () => {
     expect(errors.map((e) => e.field)).toEqual(['country']);
   });
 
-  it('구성표 없는 블렌드는 대표 가공방식이 필요', () => {
+  it('구성표 없는 블렌드는 대표 가공방식이 필요 (미상도 가능)', () => {
     const { errors } = validateBean({ ...midCentury, blend: [] });
     expect(errors.map((e) => e.field)).toEqual(['process']);
     expect(validateBean({ ...midCentury, blend: [], process: '내추럴' }).errors).toEqual([]);
+    expect(validateBean({ ...midCentury, blend: [], process: '미상' }).errors).toEqual([]);
+  });
+
+  it('싱글 오리진도 가공방식 미상으로 저장할 수 있다', () => {
+    expect(validateBean({ ...singleOrigin, process: '미상' }).errors).toEqual([]);
+    expect(buildBeanDoc({ ...singleOrigin, process: '미상' }).process).toBeNull();
+    expect(validateBean({ ...singleOrigin, process: '모름' }).errors.map((e) => e.field)).toEqual(['process']);
   });
 
   it('구성 행의 원산지·가공방식·비율이 비면 오류, 완전히 빈 행은 무시', () => {

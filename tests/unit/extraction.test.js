@@ -94,11 +94,37 @@ describe('폼 값 변환', () => {
     expect(doc.weightG).toBe(500);
   });
 
-  it('테스트 2(앞면만) → 로스팅·대표 가공방식은 사용자가 골라야 저장된다', () => {
+  it('테스트 2(앞면만) → 대표 가공방식은 미상, 로스팅은 사용자가 골라야 저장된다', () => {
     const values = { ...extractionToFormValues(normalizeExtraction(front).data), purchaseDate: '2026-10-02', shop: '', country: '', region: '' };
     expect(values.roast).toBe('');
     expect(values.blend).toEqual([]);
-    expect(validateBean(values).errors.map((e) => e.field)).toEqual(['process', 'roast']);
+    expect(values.process).toBe('미상');
+    expect(validateBean(values).errors.map((e) => e.field)).toEqual(['roast']);
+    expect(buildBeanDoc({ ...values, roast: '미디엄' })).toMatchObject({ origin: { country: '블렌드', region: null }, process: null });
+  });
+
+  it('가공방식 없는 구성표(노 서프라이즈) → 구성별 미상, 대표값도 미상', () => {
+    const x = normalizeExtraction({
+      ...front,
+      brand: '커피리브레', name: '노 서프라이즈', originRaw: null, roast: '미디엄', cupNotes: [], description: null,
+      blend: [
+        { country: '인도', region: null, grade: null, process: null, processRaw: null, ratio: 40 },
+        { country: '온두라스', region: null, grade: null, process: null, processRaw: null, ratio: 40 },
+        { country: '에티오피아', region: null, grade: null, process: null, processRaw: null, ratio: 20 },
+      ],
+    }).data;
+    const values = { ...extractionToFormValues(x), purchaseDate: '2026-10-03', shop: '', country: '', region: '' };
+    expect(values.blend.map((b) => b.process)).toEqual(['미상', '미상', '미상']);
+    expect(validateBean(values).errors).toEqual([]);
+    const doc = buildBeanDoc(values);
+    expect(doc.origin).toEqual({ country: '블렌드', region: null });
+    expect(doc.process).toBeNull();
+    expect(doc.blend.map((b) => b.process)).toEqual([null, null, null]);
+  });
+
+  it('싱글 오리진인데 가공방식이 없으면 미상', () => {
+    const x = normalizeExtraction({ ...front, isBlend: false, origin: { country: '케냐', region: null } }).data;
+    expect(extractionToFormValues(x).process).toBe('미상');
   });
 
   it('채워진 항목 수', () => {

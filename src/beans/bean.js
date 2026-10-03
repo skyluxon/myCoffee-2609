@@ -10,7 +10,7 @@
 //   blend: { country, region, grade, process, processRaw, ratio }[],
 //   weightG, price, shop, purchaseDate('YYYY-MM-DD'),
 // }
-import { COUNTRIES, PROCESSES, ROASTS } from '../constants/options.js';
+import { COUNTRIES, PROCESSES, ROASTS, UNKNOWN_PROCESS } from '../constants/options.js';
 
 const BLEND = '블렌드';
 
@@ -35,13 +35,26 @@ export function representativeOrigin(blend) {
   return countries.size === 1 ? blend[0].country : BLEND;
 }
 
-/** 대표 가공방식: 비율 합계가 가장 큰 가공방식. 동률이면 구성표에 먼저 나온 쪽. */
+/** 폼 값('미상')·저장 값(null) 어느 쪽이든 가공방식을 저장 값으로. 고르지 않았으면('') undefined */
+export function toStoredProcess(p) {
+  if (p == null || p === UNKNOWN_PROCESS) return null;
+  return PROCESSES.includes(p) ? p : undefined;
+}
+
+/** 가공방식을 골랐는지 (미상도 고른 것) */
+const isProcessChosen = (p) => p !== '' && p !== undefined && toStoredProcess(p) !== undefined;
+
+/**
+ * 대표 가공방식: 비율 합계가 가장 큰 가공방식. 동률이면 구성표에 먼저 나온 쪽.
+ * 미상(null)도 하나의 값으로 합산하고, 미상이 가장 크면 null(미상)을 돌려준다.
+ */
 export function representativeProcess(blend) {
   if (!blend?.length) return null;
   const sums = new Map();
   for (const b of blend) {
-    if (!b.process) continue;
-    sums.set(b.process, (sums.get(b.process) ?? 0) + (toNumber(b.ratio) ?? 0));
+    if (b.process === '') continue; // 아직 고르지 않은 행
+    const p = toStoredProcess(b.process) ?? null;
+    sums.set(p, (sums.get(p) ?? 0) + (toNumber(b.ratio) ?? 0));
   }
   let best = null;
   let bestSum = -Infinity;
@@ -120,11 +133,11 @@ export function validateBean(values) {
   if (values.isBlend) {
     const rows = filledBlendRows(values.blend);
     if (rows.length === 0) {
-      if (!PROCESSES.includes(values.process)) err('process', '대표 가공방식을 선택해 주세요.');
+      if (!isProcessChosen(values.process)) err('process', '대표 가공방식을 선택해 주세요. 모르면 "미상"을 고르세요.');
     } else {
       rows.forEach((b, i) => {
         if (!COUNTRIES.includes(b.country) || b.country === BLEND) err(`blend.${i}.country`, `구성 ${i + 1}: 원산지를 선택해 주세요.`);
-        if (!PROCESSES.includes(b.process)) err(`blend.${i}.process`, `구성 ${i + 1}: 가공방식을 선택해 주세요.`);
+        if (!isProcessChosen(b.process)) err(`blend.${i}.process`, `구성 ${i + 1}: 가공방식을 선택해 주세요. 모르면 "미상"을 고르세요.`);
         const r = toNumber(b.ratio);
         if (r == null || r <= 0 || r > 100) err(`blend.${i}.ratio`, `구성 ${i + 1}: 비율(%)을 1~100으로 입력해 주세요.`);
       });
@@ -134,7 +147,7 @@ export function validateBean(values) {
     }
   } else {
     if (!COUNTRIES.includes(values.country) || values.country === BLEND) err('country', '원산지를 선택해 주세요.');
-    if (!PROCESSES.includes(values.process)) err('process', '가공방식을 선택해 주세요.');
+    if (!isProcessChosen(values.process)) err('process', '가공방식을 선택해 주세요. 모르면 "미상"을 고르세요.');
   }
 
   if (!ROASTS.includes(values.roast)) err('roast', '로스팅 정도를 선택해 주세요.');
@@ -178,7 +191,7 @@ export function buildBeanDoc(values) {
     return {
       ...base,
       origin: { country: values.country, region: clean(values.region) },
-      process: values.process,
+      process: toStoredProcess(values.process) ?? null,
       processRaw: clean(values.processRaw),
       blend: null,
     };
@@ -188,7 +201,7 @@ export function buildBeanDoc(values) {
     country: b.country,
     region: clean(b.region),
     grade: clean(b.grade),
-    process: b.process,
+    process: toStoredProcess(b.process) ?? null,
     processRaw: clean(b.processRaw),
     ratio: toNumber(b.ratio),
   }));
@@ -198,7 +211,7 @@ export function buildBeanDoc(values) {
     return {
       ...base,
       origin: { country: BLEND, region: null },
-      process: values.process,
+      process: toStoredProcess(values.process) ?? null,
       processRaw: clean(values.processRaw),
       blend: null,
     };

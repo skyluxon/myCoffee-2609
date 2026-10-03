@@ -1,5 +1,5 @@
 // AI 추출 응답 검증·정리, 폼 값 변환, 로스팅일 연도 제안 (순수 함수)
-import { COUNTRIES, PROCESSES, ROASTS } from '../constants/options.js';
+import { COUNTRIES, PROCESSES, ROASTS, UNKNOWN_PROCESS } from '../constants/options.js';
 import { BEAN_FIELDS } from '../ai/bean-schema.js';
 import { isBlendRatioOk, parseDateInput, toDateInput } from './bean.js';
 
@@ -127,13 +127,14 @@ export function extractionToFormValues(x) {
     originRaw: x.originRaw ?? '',
     farm: x.farm ?? '',
     variety: x.variety ?? '',
-    process: x.isBlend ? '' : x.process ?? '',
+    // 사진에 가공방식이 없으면(null) 미상. 블렌드는 구성표가 없을 때만 대표 가공방식을 폼에서 고른다.
+    process: x.isBlend ? (x.blend?.length ? '' : UNKNOWN_PROCESS) : x.process ?? UNKNOWN_PROCESS,
     processRaw: x.processRaw ?? '',
     roast: x.roast ?? '',
     roastDate: x.roastDate ?? '',
     cupNotes: x.cupNotes,
     description: x.description ?? '',
-    blend: x.isBlend ? x.blend ?? [] : [],
+    blend: x.isBlend ? (x.blend ?? []).map((b) => ({ ...b, process: b.process ?? UNKNOWN_PROCESS })) : [],
     weightG: x.weightG ?? '',
     price: x.price ?? '',
   };

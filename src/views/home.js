@@ -2,6 +2,7 @@ import { signOut } from '../auth.js';
 import { loadBeans, toDate, toMillis } from '../beans/repo.js';
 import { toDateInput } from '../beans/bean.js';
 import { esc } from '../lib/dom.js';
+import { processLabel } from '../constants/options.js';
 import { navigate } from '../router.js';
 
 // 임시 홈 화면. 5단계에서 원두 목록으로 바뀐다.
@@ -30,7 +31,7 @@ export function renderHome(root, user) {
         ${recent.length ? `<ul class="bean-mini">${recent.map((b) => `
           <li>
             <strong>${esc(b.brand)}</strong> ${esc(b.name)}
-            <span class="muted">${esc(b.origin?.country)} · ${esc(b.process)} · ${esc(b.roast)} · ${toDate(b.purchaseDate) ? toDateInput(toDate(b.purchaseDate)) : ''}</span>
+            <span class="muted">${esc(b.origin?.country)} · ${esc(processLabel(b.process))} · ${esc(b.roast)} · ${toDate(b.purchaseDate) ? toDateInput(toDate(b.purchaseDate)) : ''}</span>
           </li>`).join('')}</ul>` : '<p class="muted">아직 등록한 원두가 없어요.</p>'}
       `;
     })

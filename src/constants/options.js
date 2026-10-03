@@ -9,6 +9,12 @@ export const COUNTRIES = [
 
 export const PROCESSES = ['워시드', '내추럴', '허니', '무산소 발효', '기타'];
 
+// 사진에 가공방식이 없을 때 고르는 값. 폼에서만 쓰고 저장할 때는 null이 된다. ("기타"는 알지만 목록에 없는 경우)
+export const UNKNOWN_PROCESS = '미상';
+
+/** 저장된 가공방식(null 포함)을 화면 표시용 글자로 */
+export const processLabel = (p) => p ?? UNKNOWN_PROCESS;
+
 export const ROASTS = ['라이트', '미디엄라이트', '미디엄', '미디엄다크', '다크'];
 
 export const METHODS = ['드립', '모카포트', '프렌치프레스'];
