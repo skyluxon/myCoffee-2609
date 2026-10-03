@@ -34,7 +34,7 @@ function beanCard(bean) {
 export function renderBeanList(root, user) {
   root.innerHTML = `
     <header class="topbar">
-      <h1>☕ 내 원두</h1>
+      <h1>☕ myCoffee</h1>
       <span class="topbar-actions">
         <a class="btn-text" href="#/brews">기록</a>
         <button id="logout" class="btn-text">로그아웃</button>
