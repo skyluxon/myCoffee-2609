@@ -3,12 +3,15 @@
 //
 // 신뢰성 원칙 (CLAUDE.md "레시피 정보의 신뢰성"):
 // - 레시피 틀마다 status를 둔다. 'verified' = 사용자가 직접 내려서 확인한 값, 'draft' = 아직 확인하지 않은 초안.
+// - 확인은 원두 단위다. referenceBean(확인·제안에 쓴 원두 이름)과 같은 원두일 때만 verified로 보이고,
+//   다른 원두에 쓰면 'derived'(다른 원두로 확인한 레시피를 옮긴 출발점)로 보인다.
 // - Claude 대화·블로그·로스터리 가이드처럼 밖에서 온 수치는 처음엔 항상 'draft'다.
 // - draft를 verified로 바꾸거나 수치를 고칠 때는 docs/recipe-changelog.md에 날짜·이유·출처를 남긴다.
 
 /** 검증 상태 표시 문구 */
 export const TRUST_LABEL = {
   verified: '직접 확인한 레시피',
+  derived: '다른 원두로 확인한 레시피를 옮긴 출발점',
   draft: '아직 확인하지 않은 초안',
 };
 
@@ -83,6 +86,7 @@ export const ICE_RATIO = { default: 0.4, min: 0.3, max: 0.5 };
 export const DRIPPERS = {
   '하리오 V60 NEO(02)': {
     status: 'verified',
+    referenceBean: 'No.2 Mid-century',
     source: '미드센추리 블렌드로 사용자가 실제로 내리는 레시피 (로스터리 추출 가이드 기반, 분리 2:15 실측)',
     baseClicks: 210,
     cutoffSec: 135, // 2:15 (사용자 실측)
@@ -97,6 +101,7 @@ export const DRIPPERS = {
   },
   '칼리타 102': {
     status: 'draft',
+    referenceBean: '노 서프라이즈',
     source: '2026-10-03 Claude 대화에서 제안받은 초안 (노 서프라이즈). 첫 시음에서 물이 빨리 빠지고 쓴맛이 나서 수정 검토 중',
     baseClicks: 230,
     cutoffSec: 170, // 약 2:50 — 출발점, 사용자 측정 전

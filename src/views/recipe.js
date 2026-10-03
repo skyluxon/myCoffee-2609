@@ -1,7 +1,7 @@
 // 레시피 만들기 + 결과: 입력을 바꾸면 바로 다시 계산하고, 마음에 들면 저장한다.
 import { DRIPPERS as DRIPPER_NAMES, METHODS } from '../constants/options.js';
 import { MOKA_POTS } from '../recipe/rules.js';
-import { calculateRecipe, recommendedPotSize, toBrewDoc } from '../recipe/calc.js';
+import { calculateRecipe, recommendedPotSize, referenceDripperFor, toBrewDoc } from '../recipe/calc.js';
 import { getBean } from '../beans/repo.js';
 import { addBrew, loadBrews, sortBrewsNewest } from '../brews/repo.js';
 import { beanSummary } from '../beans/view-model.js';
@@ -36,7 +36,8 @@ export function renderRecipe(root, user, { id }) {
     // 이 원두로 마지막에 저장한 설정이 있으면 그대로 시작
     const state = {
       method: last?.method ?? '드립',
-      dripper: last?.dripper ?? DRIPPER_NAMES[0],
+      // 마지막 저장 설정 → 이 원두용으로 만든 드리퍼 → 첫 드리퍼
+      dripper: last?.dripper ?? referenceDripperFor(bean) ?? DRIPPER_NAMES[0],
       servings: last?.servings ?? 1,
       iced: last?.iced ?? false,
       potSize: last?.potSize ?? null,
@@ -89,7 +90,7 @@ export function renderRecipe(root, user, { id }) {
     };
 
     function update() {
-      const recipe = calculateRecipe({ ...state, roast: bean.roast, roastDate: bean.roastDate });
+      const recipe = calculateRecipe({ ...state, roast: bean.roast, roastDate: bean.roastDate, bean });
       if (state.method === '모카포트') state.potSize = recipe.potSize;
 
       check('method', state.method);

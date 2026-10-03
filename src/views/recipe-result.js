@@ -18,6 +18,14 @@ function trustHtml(trust) {
   if (trust.status === 'verified') {
     return `<div class="trust ok">✔ ${esc(trust.label)}<small>${esc(trust.source)}</small></div>`;
   }
+  if (trust.status === 'derived') {
+    return `
+    <div class="trust derived">
+      <strong>↪ ${esc(trust.label)}</strong>
+      <span>숫자는 같은 드리퍼·로스팅 정도의 기준 레시피와 같아요. 처음 내릴 땐 출발점으로만 보고, 물 빠지는 속도와 맛을 보며 조정하세요.</span>
+      <small>${esc(trust.source)}</small>
+    </div>`;
+  }
   return `
     <div class="trust draft">
       <strong>⚠ ${esc(trust.label)}</strong>

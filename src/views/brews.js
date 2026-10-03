@@ -83,7 +83,7 @@ export function renderBrewDetail(root, user, { id }) {
         grindLabel: formatClicks(brew.grindClicks),
         cutoffMeasured: dripperRule?.cutoffMeasured ?? true,
         adjustments: tasteAdjustments(brew.grindClicks, brew.cutoffSec != null),
-        trust: trustFor(brew.method, brew.dripper),
+        trust: trustFor(brew.method, brew.dripper, bean),
       };
       view.issues = checkRecipe(view);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateRecipe, checkRecipe, formatClicks, formatTime, recommendedPotSize, toBrewDoc } from '../../src/recipe/calc.js';
+import { calculateRecipe, checkRecipe, formatClicks, formatTime, recommendedPotSize, referenceDripperFor, toBrewDoc } from '../../src/recipe/calc.js';
 
 const today = new Date(2026, 9, 4); // 2026-10-04
 const neo = '하리오 V60 NEO(02)';
@@ -183,8 +183,34 @@ describe('저장용 문서', () => {
 describe('신뢰성: 검증 상태·근거·자동 점검', () => {
   const calc = (o) => calculateRecipe({ servings: 1, roast: '미디엄', roastDate: null, today, ...o });
 
-  it('검증 상태: NEO만 직접 확인한 레시피, 나머지는 초안', () => {
-    expect(calc({ method: '드립', dripper: neo }).trust).toMatchObject({ status: 'verified', label: '직접 확인한 레시피' });
+  const midCentury = { brand: 'Identity Coffee Lab', name: 'No.2 Mid-century' };
+  const noSurprise = { brand: 'Coffee Libre', name: '노 서프라이즈' };
+
+  it('검증은 원두 단위: NEO는 미드센추리일 때만 직접 확인한 레시피', () => {
+    expect(calc({ method: '드립', dripper: neo, bean: midCentury }).trust).toMatchObject({ status: 'verified', label: '직접 확인한 레시피', forThisBean: true });
+    // 대소문자·공백·점이 달라도 같은 원두
+    expect(calc({ method: '드립', dripper: neo, bean: { name: 'no2 mid century' } }).trust.status).toBe('verified');
+  });
+
+  it('다른 원두에 NEO 기준을 쓰면 옮겨 온 출발점(derived)으로 표시', () => {
+    const t = calc({ method: '드립', dripper: neo, bean: noSurprise }).trust;
+    expect(t).toMatchObject({ status: 'derived', label: '다른 원두로 확인한 레시피를 옮긴 출발점', forThisBean: false });
+    expect(t.source).toContain('No.2 Mid-century로 확인한 레시피');
+    expect(calc({ method: '드립', dripper: neo }).trust.status).toBe('derived'); // 원두 정보가 없어도 확인됐다고 하지 않는다
+  });
+
+  it('칼리타 초안: 노 서프라이즈용, 다른 원두에 쓰면 출처에 그 사실을 밝힌다', () => {
+    expect(calc({ method: '드립', dripper: kalita, bean: noSurprise }).trust).toMatchObject({ status: 'draft', forThisBean: true });
+    expect(calc({ method: '드립', dripper: kalita, bean: midCentury }).trust.source).toContain('노 서프라이즈용으로 제안받은 초안');
+  });
+
+  it('원두에 맞는 기본 드리퍼', () => {
+    expect(referenceDripperFor(noSurprise)).toBe(kalita);
+    expect(referenceDripperFor(midCentury)).toBe(neo);
+    expect(referenceDripperFor({ name: 'Kenya AA' })).toBeNull();
+  });
+
+  it('초안 도구들', () => {
     expect(calc({ method: '드립', dripper: kalita }).trust).toMatchObject({ status: 'draft', label: '아직 확인하지 않은 초안' });
     expect(calc({ method: '드립', dripper: '기타' }).trust.status).toBe('draft');
     expect(calc({ method: '프렌치프레스' }).trust.status).toBe('draft');

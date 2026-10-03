@@ -106,7 +106,7 @@ function calcDrip({ dripper: dripperName, servings, iced, roast, roastDate, toda
   ];
 
   return {
-    trust: { status: dripper.status, source: dripper.source },
+    trust: { status: dripper.status, source: dripper.source, referenceBean: dripper.referenceBean },
     basis,
     dripper: dripperName, potSize: null, doseG, waterG, iceG, totalWaterG,
     ratio: DRIP_RATIO.default, grindClicks, cutoffSec, cutoffMeasured: dripper.cutoffMeasured,
@@ -196,7 +196,7 @@ export function calculateRecipe(input) {
     tempRange: input.method === '모카포트' ? null : { min: temp.min, max: temp.max },
     grindLabel: formatClicks(body.grindClicks),
     ...body,
-    trust: { ...body.trust, label: TRUST_LABEL[body.trust.status] },
+    trust: resolveTrust(body.trust, input.bean),
     basis: [body.basis[0], tempBasis, ...body.basis.slice(1)],
     tips: [...body.tips, '분쇄할 때 상단 조절부를 잡지 마세요. 다이얼이 돌아가 분쇄도가 바뀌어요.'],
   };
@@ -241,10 +241,39 @@ export function checkRecipe(r) {
   return issues;
 }
 
+const nameKey = (s) => String(s ?? '').toLowerCase().replace(/[\s._-]/g, '');
+
+/** 레시피 틀이 이 원두로 확인·제안된 것인지 (이름 비교, 대소문자·공백·점 무시) */
+export function isReferenceBean(rule, bean) {
+  return !!rule.referenceBean && !!bean?.name && nameKey(bean.name) === nameKey(rule.referenceBean);
+}
+
+/**
+ * 검증 상태를 원두 단위로 정한다.
+ * verified 틀이라도 다른 원두에 쓰면 'derived' — 같은 숫자지만 이 원두로는 확인 전이다.
+ */
+export function resolveTrust(rule, bean) {
+  const forThisBean = isReferenceBean(rule, bean);
+  let status = rule.status;
+  let source = rule.source;
+  if (status === 'verified' && !forThisBean) {
+    status = 'derived';
+    source = `${rule.referenceBean}로 확인한 레시피에 이 원두의 로스팅 정도·로스팅일만 반영했어요. 이 앱은 아직 원두마다 다른 레시피를 만들지 않아요. 이 원두로는 확인 전이에요.`;
+  } else if (status === 'draft' && rule.referenceBean && !forThisBean) {
+    source = `${rule.referenceBean}용으로 제안받은 초안을 옮겨 왔어요. ${rule.source}`;
+  }
+  return { status, source, label: TRUST_LABEL[status], forThisBean };
+}
+
 /** 도구·드리퍼의 현재 검증 상태 (저장된 기록을 다시 볼 때 사용) */
-export function trustFor(method, dripper) {
+export function trustFor(method, dripper, bean) {
   const rule = method === '모카포트' ? MOKA : method === '프렌치프레스' ? FRENCH_PRESS : DRIPPERS[dripper] ?? DRIPPERS['기타'];
-  return { status: rule.status, source: rule.source, label: TRUST_LABEL[rule.status] };
+  return resolveTrust(rule, bean);
+}
+
+/** 원두에 맞는 기본 드리퍼: 이 원두로 확인·제안된 틀이 있으면 그 드리퍼, 없으면 null */
+export function referenceDripperFor(bean) {
+  return Object.keys(DRIPPERS).find((name) => isReferenceBean(DRIPPERS[name], bean)) ?? null;
 }
 
 /** 계산 결과 + 원두 → Firestore brews 문서 (createdAt 제외). 평점·메모·맛 필드는 두지 않는다. */
