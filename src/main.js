@@ -4,15 +4,18 @@ import { watchUser } from './auth.js';
 import { clearBeanCache } from './beans/repo.js';
 import { route, startRouter, stopRouter } from './router.js';
 import { renderLogin } from './views/login.js';
-import { renderHome } from './views/home.js';
+import { renderBeanList } from './views/bean-list.js';
+import { renderBeanDetail } from './views/bean-detail.js';
 import { renderBeanForm } from './views/bean-form.js';
 
 const root = document.querySelector('#app');
 root.innerHTML = '<p class="muted center">불러오는 중…</p>';
 
 let user = null;
-route('/', () => renderHome(root, user));
-route('/beans/new', () => renderBeanForm(root, user));
+route('/', () => renderBeanList(root, user));
+route('/beans/new', () => renderBeanForm(root, user)); // '/beans/:id'보다 먼저
+route('/beans/:id', (p) => renderBeanDetail(root, user, p));
+route('/beans/:id/edit', (p) => renderBeanForm(root, user, p));
 
 watchUser((u) => {
   if (u) {

@@ -1,5 +1,5 @@
 // 원두 Firestore 읽기·쓰기. 세션 동안 목록을 메모리에 캐시해 화면 진입마다 재조회하지 않는다.
-import { addDoc, collection, getDocs, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase.js';
 
 let cache = null; // { uid, beans: [{ id, ...data }] }
@@ -19,6 +19,23 @@ export async function addBean(uid, beanDoc) {
   const ref = await addDoc(beansCol(uid), { ...beanDoc, createdAt: serverTimestamp() });
   if (cache?.uid === uid) cache.beans.push({ id: ref.id, ...beanDoc, createdAt: new Date() });
   return ref.id;
+}
+
+export async function getBean(uid, id) {
+  const beans = await loadBeans(uid);
+  return beans.find((b) => b.id === id) ?? null;
+}
+
+/** 원두 정보 수정. fields에 든 필드만 바꾼다. */
+export async function updateBean(uid, id, fields) {
+  await updateDoc(doc(beansCol(uid), id), fields);
+  const bean = cache?.uid === uid && cache.beans.find((b) => b.id === id);
+  if (bean) Object.assign(bean, fields);
+}
+
+export async function deleteBean(uid, id) {
+  await deleteDoc(doc(beansCol(uid), id));
+  if (cache?.uid === uid) cache.beans = cache.beans.filter((b) => b.id !== id);
 }
 
 export function clearBeanCache() {

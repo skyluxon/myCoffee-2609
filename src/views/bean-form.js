@@ -13,16 +13,19 @@ import {
   toDateInput,
   validateBean,
 } from '../beans/bean.js';
-import { addBean, loadBeans, recentValues, toDate } from '../beans/repo.js';
+import { addBean, loadBeans, recentValues, toDate, updateBean } from '../beans/repo.js';
+import { beanToFormValues, editableFields } from '../beans/view-model.js';
 import { esc, options, toast } from '../lib/dom.js';
-import { navigate } from '../router.js';
+import { back, navigate } from '../router.js';
 
 const ORIGIN_COUNTRIES = COUNTRIES.filter((c) => c !== '블렌드');
 const PROCESS_CHOICES = [...PROCESSES, UNKNOWN_PROCESS];
 
 const emptyBlendRow = () => ({ country: '', region: '', grade: '', process: '', processRaw: '', ratio: '' });
 
-export function renderBeanForm(root, user) {
+/** params.id가 있으면 그 원두를 수정하는 화면, 없으면 새 원두 등록 */
+export function renderBeanForm(root, user, params = {}) {
+  const editId = params.id ?? null;
   let beans = [];
   let blendRows = [];
   let saving = false;
@@ -30,11 +33,11 @@ export function renderBeanForm(root, user) {
   root.innerHTML = `
     <header class="topbar">
       <button type="button" class="btn-text back" aria-label="뒤로">‹ 뒤로</button>
-      <h1>원두 등록</h1>
+      <h1>${editId ? '원두 수정' : '원두 등록'}</h1>
       <span class="topbar-spacer"></span>
     </header>
 
-    <section class="card photo-card">
+    <section class="card photo-card"${editId ? ' hidden' : ''}>
       <h2>사진으로 입력</h2>
       <p class="muted">봉투 라벨, 정보 카드, 쇼핑몰 상세페이지 스크린샷을 최대 ${MAX_PHOTOS}장 올리면 AI가 읽어서 아래 칸을 채워요.</p>
       <div class="photo-thumbs"></div>
@@ -338,7 +341,7 @@ export function renderBeanForm(root, user) {
     const brand = field('brand').value;
     const name = field('name').value;
     const prev = brand.trim() && name.trim()
-      ? beans.filter((b) => isSameBean(b, { brand, name }))
+      ? beans.filter((b) => b.id !== editId && isSameBean(b, { brand, name }))
         .sort((a, b) => (toDate(b.purchaseDate)?.getTime() ?? 0) - (toDate(a.purchaseDate)?.getTime() ?? 0))
       : [];
     el.hidden = prev.length === 0;
@@ -609,10 +612,16 @@ export function renderBeanForm(root, user) {
     btn.disabled = true;
     btn.textContent = '저장 중…';
     try {
-      await addBean(user.uid, buildBeanDoc(values));
-      releasePhotos();
-      toast('원두를 저장했어요.');
-      navigate('/');
+      if (editId) {
+        await updateBean(user.uid, editId, editableFields(buildBeanDoc(values)));
+        toast('수정했어요.');
+        back(`/beans/${encodeURIComponent(editId)}`);
+      } else {
+        await addBean(user.uid, buildBeanDoc(values));
+        releasePhotos();
+        toast('원두를 저장했어요.');
+        back('/');
+      }
     } catch (err) {
       console.error('[원두 저장]', err);
       toast('저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -622,10 +631,7 @@ export function renderBeanForm(root, user) {
     }
   });
 
-  $('.back').addEventListener('click', () => {
-    if (history.length > 1) history.back();
-    else navigate('/');
-  });
+  $('.back').addEventListener('click', () => back(editId ? `/beans/${encodeURIComponent(editId)}` : '/'));
 
   // ---------- 초기값 · 자동완성 ----------
   field('purchaseDate').value = toDateInput(new Date());
@@ -638,6 +644,15 @@ export function renderBeanForm(root, user) {
       beans = list;
       $('#brand-list').innerHTML = recentValues(beans, 'brand').map((b) => `<option value="${esc(b)}">`).join('');
       $('#shop-list').innerHTML = recentValues(beans, 'shop').map((s) => `<option value="${esc(s)}">`).join('');
+      if (editId) {
+        const bean = beans.find((b) => b.id === editId);
+        if (!bean) {
+          toast('원두를 찾지 못했어요.');
+          navigate('/', { replace: true });
+          return;
+        }
+        setValues(beanToFormValues(bean));
+      }
       updateBrandSuggest();
       updateSameBean();
     })
