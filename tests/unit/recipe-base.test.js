@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { calculateRecipe, toBrewDoc } from '../../src/recipe/calc.js';
+import { applyEdits, findBaseBrew, parseTime, recipeFromBase, recipeKey } from '../../src/recipe/base.js';
+
+const today = new Date(2026, 9, 6);
+const neo = '하리오 V60 NEO(02)';
+const noSurprise = { id: 'ns', brand: 'Coffee Libre', name: '노 서프라이즈', roast: '미디엄', roastDate: new Date(2026, 8, 28), origin: { country: '블렌드' } };
+const input = (o = {}) => ({ method: '드립', dripper: neo, servings: 1, iced: false, roast: '미디엄', roastDate: noSurprise.roastDate, bean: noSurprise, today, ...o });
+
+// 로스터리(커피리브레) 홈페이지 레시피를 직접 입력: 18g/280g, 94℃, 뜸 40g 30초 → 30초마다 80g
+const roasterEdits = {
+  doseG: 18, waterG: 280, tempC: 94, grindClicks: 200, cutoffSec: 125,
+  steps: [
+    { label: '뜸', waterG: 40, atSec: 0 },
+    { label: '1차', waterG: 120, atSec: 30 },
+    { label: '2차', waterG: 200, atSec: 60 },
+    { label: '3차', waterG: 280, atSec: 90 },
+  ],
+};
+
+describe('직접 수정', () => {
+  const edited = applyEdits(calculateRecipe(input()), roasterEdits);
+
+  it('입력한 값 그대로, 분리 단계는 분리 시각으로 다시 만든다', () => {
+    expect(edited).toMatchObject({ doseG: 18, waterG: 280, tempC: 94, grindClicks: 200, cutoffSec: 125, edited: true });
+    expect(edited.grindLabel).toBe('200클릭 (3바퀴 + 20)');
+    expect(edited.steps.at(-1)).toEqual({ label: '분리', waterG: 280, atSec: 125, flow: null, pattern: null });
+    expect(edited.trust.status).toBe('edited');
+  });
+
+  it('로스터리 레시피는 구조 문제가 없고, 규칙 범위를 벗어난 온도는 참고로만', () => {
+    expect(edited.issues).toEqual([]);
+    expect(edited.notes).toEqual([expect.stringContaining('94℃')]);
+  });
+
+  it('구조가 틀리면 경고', () => {
+    const bad = applyEdits(calculateRecipe(input()), { ...roasterEdits, steps: [roasterEdits.steps[0], roasterEdits.steps[2], roasterEdits.steps[1], { ...roasterEdits.steps[3], waterG: 270 }] });
+    expect(bad.issues.some((m) => m.includes('앞 단계보다'))).toBe(true);
+    expect(bad.issues.some((m) => m.includes('전체 물량과 달라요'))).toBe(true);
+    expect(applyEdits(calculateRecipe(input()), { ...roasterEdits, doseG: '' }).issues[0]).toContain('원두 값');
+  });
+
+  it('분리를 비우면 분리 단계 없음', () => {
+    const r = applyEdits(calculateRecipe(input()), { ...roasterEdits, cutoffSec: null });
+    expect(r.cutoffSec).toBeNull();
+    expect(r.steps.at(-1).label).toBe('3차');
+  });
+
+  it('저장 문서에 직접 수정 표시', () => {
+    expect(toBrewDoc(edited, noSurprise)).toMatchObject({ edited: true, fromBrewId: null, doseG: 18, waterG: 280 });
+  });
+});
+
+describe('기준 레시피', () => {
+  const baseBrew = { id: 'b1', beanId: 'ns', createdAt: new Date(2026, 9, 5), ...toBrewDoc(applyEdits(calculateRecipe(input()), roasterEdits), noSurprise) };
+  const bean = { ...noSurprise, baseBrews: { [recipeKey('드립', neo)]: 'b1' } };
+
+  it('드리퍼별로 찾는다', () => {
+    expect(recipeKey('드립', neo)).toBe('드립:하리오 V60 NEO(02)');
+    expect(recipeKey('프렌치프레스')).toBe('프렌치프레스');
+    expect(findBaseBrew(bean, [baseBrew], '드립', neo)?.id).toBe('b1');
+    expect(findBaseBrew(bean, [baseBrew], '드립', '칼리타 102')).toBeNull();
+    expect(findBaseBrew(bean, [{ ...baseBrew, beanId: 'other' }], '드립', neo)).toBeNull(); // 다른 원두의 기록은 쓰지 않는다
+  });
+
+  it('같은 인원·핫이면 저장한 값 그대로, "이 원두로 직접 확인한 레시피"', () => {
+    const r = recipeFromBase(baseBrew, input());
+    expect(r).toMatchObject({ doseG: 18, waterG: 280, tempC: 94, grindClicks: 200, cutoffSec: 125, fromBrewId: 'b1', edited: false });
+    expect(r.steps.map((s) => s.waterG)).toEqual([40, 120, 200, 280, 280]);
+    expect(r.trust).toMatchObject({ status: 'base', label: '이 원두로 직접 확인한 레시피' });
+    expect(r.trust.source).toContain('2026.10.05');
+    expect(r.issues).toEqual([]);
+    expect(r.notes.length).toBe(1); // 94℃는 참고
+  });
+
+  it('인원만 다르면 기준 레시피를 비례 확대 (비율·단계 간격 유지)', () => {
+    const r = recipeFromBase(baseBrew, input({ servings: 2 }));
+    expect(r.trust.status).toBe('baseAdapted');
+    expect(r).toMatchObject({ doseG: 36, waterG: 560, tempC: 94, grindClicks: 200 }); // 1:15.6 그대로
+    expect(r.steps.map((s) => [s.label, s.waterG, s.atSec])).toEqual([
+      ['뜸', 80, 0], ['1차', 240, 35], ['2차', 400, 70], ['3차', 560, 105], ['분리', 560, 145], // 시점 ×1.15, 5초 단위
+    ]);
+    expect(r.trust.source).toContain('2인분으로');
+    expect(r.issues).toEqual([]);
+  });
+
+  it('핫/아이스가 다르면 규칙 계산 + 분쇄·온도·분리 조정분만 반영', () => {
+    const ruleIced = calculateRecipe(input({ iced: true }));
+    const r = recipeFromBase(baseBrew, input({ iced: true }));
+    expect(r.trust.status).toBe('baseAdapted');
+    expect(r.doseG).toBe(ruleIced.doseG);
+    expect(r.iceG).toBe(ruleIced.iceG);
+    expect(r.grindClicks).toBe(ruleIced.grindClicks - 10); // 기준 200 vs 규칙 210
+    expect(r.tempC).toBe(ruleIced.tempC + 2); // 기준 94 vs 규칙 92
+    expect(r.cutoffSec).toBe(ruleIced.cutoffSec - 10); // 기준 125 vs 규칙 135
+    expect(r.steps.at(-1)).toMatchObject({ label: '분리', atSec: r.cutoffSec });
+    expect(r.trust.source).toContain('분쇄 -10클릭');
+    expect(r.issues).toEqual([]);
+  });
+});
+
+describe('시간 입력', () => {
+  it('m:ss 또는 초', () => {
+    expect(parseTime('2:15')).toBe(135);
+    expect(parseTime('0:05')).toBe(5);
+    expect(parseTime('90')).toBe(90);
+    expect(parseTime('')).toBeNull();
+    expect(parseTime('2:75')).toBeNaN();
+    expect(parseTime('abc')).toBeNaN();
+  });
+});

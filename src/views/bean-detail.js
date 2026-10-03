@@ -3,7 +3,7 @@
 import { REPURCHASE, processLabel } from '../constants/options.js';
 import { deleteBean, getBean } from '../beans/repo.js';
 import { loadBrews, sortBrewsNewest } from '../brews/repo.js';
-import { brewRow } from './brews.js';
+import { brewRow, isBaseBrew } from './brews.js';
 import { daysSinceRoast, formatDate, formatPrice, pricePer100g } from '../beans/view-model.js';
 import { esc, toast } from '../lib/dom.js';
 import { back, navigate } from '../router.js';
@@ -83,7 +83,7 @@ export function renderBeanDetail(root, user, { id }) {
 
       <section class="card">
         <h2>레시피</h2>
-        ${brews.length ? `<ul class="brew-list">${brews.slice(0, 5).map((b) => brewRow(b)).join('')}</ul>` : '<p class="muted">아직 저장한 레시피가 없어요.</p>'}
+        ${brews.length ? `<ul class="brew-list">${brews.slice(0, 5).map((b) => brewRow(b, null, isBaseBrew(b, bean))).join('')}</ul>` : '<p class="muted">아직 저장한 레시피가 없어요.</p>'}
         ${brews.length > 5 ? '<p class="small"><a href="#/brews">전체 기록 보기</a></p>' : ''}
         <button type="button" class="btn-primary make-recipe">레시피 만들기</button>
       </section>

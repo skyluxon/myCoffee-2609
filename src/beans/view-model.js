@@ -86,7 +86,7 @@ export function beanToFormValues(bean) {
 }
 
 /** 수정할 때 덮어쓰지 않는 필드 (상태·총평 등은 원두 정보 수정과 별개) */
-export const EDIT_PRESERVED_FIELDS = ['status', 'reviewPromptShown', 'review', 'createdAt'];
+export const EDIT_PRESERVED_FIELDS = ['status', 'reviewPromptShown', 'review', 'baseBrews', 'createdAt'];
 
 export function editableFields(beanDoc) {
   const out = { ...beanDoc };

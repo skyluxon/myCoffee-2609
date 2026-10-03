@@ -338,3 +338,26 @@ a.btn-text { display: inline-flex; align-items: center; min-height: var(--tap); 
 .basis summary { min-height: var(--tap); display: flex; align-items: center; color: var(--muted); cursor: pointer; }
 .basis ul { margin: 0; padding-left: 18px; line-height: 1.55; }
 .trust.derived { background: #eef2f8; color: #2c3e5c; border: 1px solid #c9d5e8; }
+.notice.info { background: #eef2f8; color: #2c3e5c; }
+.trust.edited { background: #f3eefa; color: #4a2f6b; border: 1px solid #dccdf0; }
+
+/* 기준 레시피 · 직접 수정 */
+.base-badge { font-size: 0.75rem; font-weight: 700; color: #1f5f22; background: #eaf4ea; border-radius: 999px; padding: 1px 8px; }
+.edited-badge { font-size: 0.75rem; color: #4a2f6b; background: #f3eefa; border-radius: 999px; padding: 1px 8px; }
+.toggle-edit { margin: 0 0 12px; }
+.save-area { display: flex; flex-direction: column; gap: 8px; }
+.base-check { display: flex; align-items: center; gap: 8px; min-height: var(--tap); padding: 0 12px; background: var(--surface); border-radius: 10px; font-size: 0.9rem; box-shadow: 0 1px 3px rgb(0 0 0 / 0.06); }
+.base-check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.stepper.wide { grid-template-columns: 64px 1fr 64px; }
+.stepper.wide .step-btn { width: 64px; font-size: 0.9rem; }
+.stepper input { min-height: var(--tap); border: 0; text-align: center; font: inherit; font-size: 16px; font-weight: 600; width: 100%; background: transparent; }
+.edit-steps td { padding: 6px 2px; }
+.edit-steps input, .edit-steps select { width: 100%; min-height: 40px; border: 1px solid #d8cfc6; border-radius: 8px; padding: 4px 6px; font: inherit; font-size: 16px; background: #fff; }
+.edit-steps td:nth-child(1) { width: 64px; }
+.edit-steps td:nth-child(2) { width: 56px; }
+.edit-steps td:nth-child(3) { width: 64px; }
+.edit-steps td:nth-child(4) select + select { margin-top: 4px; }
+.edit-steps td:last-child { width: 32px; }
+.edit-steps .e-remove { width: 32px; min-height: 40px; padding: 0; color: var(--err); }
+.e-add { margin: 8px 0 12px; }
+.notice.ok-note { background: #eaf4ea; color: #1f5f22; }

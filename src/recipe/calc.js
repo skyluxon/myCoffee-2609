@@ -210,6 +210,11 @@ export function calculateRecipe(input) {
  * @returns {string[]} 문제 목록 (없으면 [])
  */
 export function checkRecipe(r) {
+  return [...checkRanges(r), ...checkStructure(r)];
+}
+
+/** 규칙 범위(비율·온도·분쇄) 점검. 직접 고친 값이나 기준 레시피에서는 경고가 아니라 참고로 보여준다. */
+export function checkRanges(r) {
   const issues = [];
   const total = r.waterG + (r.iceG ?? 0);
   if (r.method === '드립') {
@@ -222,8 +227,13 @@ export function checkRecipe(r) {
   }
   if (r.tempRange && (r.tempC < r.tempRange.min || r.tempC > r.tempRange.max)) issues.push(`물 온도 ${r.tempC}℃가 이 로스팅의 범위(${r.tempRange.min}~${r.tempRange.max}℃)를 벗어나요.`);
   const range = GRIND_RANGE[r.method];
-  if (range && (r.grindClicks < range.min || r.grindClicks > range.max)) issues.push(`분쇄 ${r.grindClicks}클릭이 ${r.method} 범위를 벗어나요.`);
+  if (range && (r.grindClicks < range.min || r.grindClicks > range.max)) issues.push(`분쇄 ${r.grindClicks}클릭이 ${r.method} 범위(${range.min}~${range.max})를 벗어나요.`);
+  return issues;
+}
 
+/** 구조 점검(단계 순서·물량·뜸·분리 간격). 어떤 레시피든 문제가 있으면 경고한다. */
+export function checkStructure(r) {
+  const issues = [];
   const steps = r.steps;
   for (let i = 1; i < steps.length; i++) {
     if (steps[i].atSec < steps[i - 1].atSec) issues.push(`${steps[i].label} 시작 시점이 앞 단계보다 빨라요.`);
@@ -294,6 +304,8 @@ export function toBrewDoc(recipe, bean) {
     grindClicks: recipe.grindClicks,
     cutoffSec: recipe.cutoffSec,
     cutoffBeverageG: null,
+    edited: !!recipe.edited, // 계산값을 직접 고쳐 저장했는지
+    fromBrewId: recipe.fromBrewId ?? null, // 어떤 저장 레시피에서 출발했는지
     steps: recipe.steps.map(({ label, waterG, atSec, flow, pattern }) => ({ label, waterG, atSec, flow, pattern })),
   };
 }

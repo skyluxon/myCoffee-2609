@@ -1,16 +1,75 @@
 // 레시피 만들기 + 결과: 입력을 바꾸면 바로 다시 계산하고, 마음에 들면 저장한다.
+// - 이 원두·드리퍼의 기준 레시피가 있으면 거기서 시작한다.
+// - "직접 수정"으로 수치·단계를 고쳐 저장하고, 기준 레시피로 지정할 수 있다.
 import { DRIPPERS as DRIPPER_NAMES, METHODS } from '../constants/options.js';
 import { MOKA_POTS } from '../recipe/rules.js';
-import { calculateRecipe, recommendedPotSize, referenceDripperFor, toBrewDoc } from '../recipe/calc.js';
-import { getBean } from '../beans/repo.js';
+import { calculateRecipe, formatTime, recommendedPotSize, referenceDripperFor, toBrewDoc } from '../recipe/calc.js';
+import { applyEdits, findBaseBrew, parseTime, recipeFromBase, recipeKey } from '../recipe/base.js';
+import { getBean, setBaseBrew } from '../beans/repo.js';
 import { addBrew, loadBrews, sortBrewsNewest } from '../brews/repo.js';
 import { beanSummary } from '../beans/view-model.js';
-import { esc, toast } from '../lib/dom.js';
+import { esc, options, toast } from '../lib/dom.js';
 import { back, navigate } from '../router.js';
 import { recipeResultHtml } from './recipe-result.js';
 
+const FLOWS = ['가늘게', '중간', '굵게'];
+const PATTERNS = ['원형(안→밖)', '작은 원', '센터'];
+
 const radios = (name, values, labelOf = (v) => v) =>
   values.map((v) => `<label class="chip"><input type="radio" name="${name}" value="${esc(v)}" /><span>${esc(labelOf(v))}</span></label>`).join('');
+
+function editStepRow(s, i) {
+  return `
+    <tr data-index="${i}">
+      <td><input class="e-at" inputmode="numeric" value="${esc(formatTime(s.atSec))}" aria-label="${i + 1}단계 시작 (분:초)" /></td>
+      <td><input class="e-label" value="${esc(s.label)}" aria-label="${i + 1}단계 이름" /></td>
+      <td><input class="e-water" type="number" inputmode="numeric" value="${esc(s.waterG)}" aria-label="${i + 1}단계 누적 물(g)" /></td>
+      <td>
+        <select class="e-flow" aria-label="물줄기">${options(FLOWS, s.flow ?? '', '—')}</select>
+        <select class="e-pattern" aria-label="붓는 방식">${options(PATTERNS, s.pattern ?? '', '—')}</select>
+      </td>
+      <td><button type="button" class="btn-text e-remove" aria-label="${i + 1}단계 삭제">×</button></td>
+    </tr>`;
+}
+
+function editFormHtml(r) {
+  const pours = r.steps.filter((s) => s.label !== '분리');
+  const isDrip = r.method === '드립';
+  return `
+    <div class="edit-form">
+      <p class="muted small">계산값에서 바꾸고 싶은 칸만 고치세요. 분쇄·분리는 ±10 버튼으로 맛 조정 안내대로 바꿀 수 있어요.</p>
+      <div class="row-2">
+        <label class="field"><span>원두 (g)</span><input name="e-dose" type="number" inputmode="decimal" step="any" value="${r.doseG}" /></label>
+        <label class="field"><span>${r.iceG != null ? '뜨거운 물' : '물'} (g)</span><input name="e-water" type="number" inputmode="numeric" value="${r.waterG}" /></label>
+      </div>
+      <div class="row-2">
+        ${r.iceG != null ? `<label class="field"><span>얼음 (g)</span><input name="e-ice" type="number" inputmode="numeric" value="${r.iceG}" /></label>` : ''}
+        <label class="field"><span>물 온도 (℃)</span><input name="e-temp" type="number" inputmode="numeric" value="${r.tempC}" /></label>
+      </div>
+      <div class="field">
+        <span>분쇄 (클릭)</span>
+        <div class="stepper wide">
+          <button type="button" class="step-btn" data-adjust="e-grind" data-by="-10">−10</button>
+          <input name="e-grind" type="number" inputmode="numeric" value="${r.grindClicks}" />
+          <button type="button" class="step-btn" data-adjust="e-grind" data-by="10">+10</button>
+        </div>
+        <small class="muted e-grind-label"></small>
+      </div>
+      ${isDrip ? `
+      <div class="field">
+        <span>드리퍼 분리 (분:초, 비우면 다 빠질 때까지)</span>
+        <div class="stepper wide">
+          <button type="button" class="step-btn" data-adjust="e-cutoff" data-by="-10">−10초</button>
+          <input name="e-cutoff" inputmode="numeric" value="${esc(formatTime(r.cutoffSec))}" />
+          <button type="button" class="step-btn" data-adjust="e-cutoff" data-by="10">+10초</button>
+        </div>
+      </div>` : ''}
+      <h3>단계 <small class="muted">(시작 · 이름 · 누적 물 · 물줄기/방식)</small></h3>
+      <table class="steps-table edit-steps"><tbody>${pours.map(editStepRow).join('')}</tbody></table>
+      <button type="button" class="btn-secondary e-add">+ 단계 추가</button>
+      <div class="edit-check" aria-live="polite"></div>
+    </div>`;
+}
 
 export function renderRecipe(root, user, { id }) {
   root.innerHTML = '<p class="muted center">불러오는 중…</p>';
@@ -24,24 +83,26 @@ export function renderRecipe(root, user, { id }) {
         navigate('/', { replace: true });
         return;
       }
-      const last = sortBrewsNewest(brews.filter((b) => b.beanId === id))[0];
-      render(bean, last);
+      render(bean, brews);
     })
     .catch((err) => {
       console.error('[레시피]', err);
       if (alive) root.innerHTML = '<p class="err center">정보를 불러오지 못했어요.</p>';
     });
 
-  function render(bean, last) {
-    // 이 원두로 마지막에 저장한 설정이 있으면 그대로 시작
+  function render(bean, brews) {
+    const last = sortBrewsNewest(brews.filter((b) => b.beanId === bean.id))[0];
+    // 이 원두로 마지막에 저장한 설정 → 이 원두용으로 만든 드리퍼 → 첫 드리퍼
     const state = {
       method: last?.method ?? '드립',
-      // 마지막 저장 설정 → 이 원두용으로 만든 드리퍼 → 첫 드리퍼
       dripper: last?.dripper ?? referenceDripperFor(bean) ?? DRIPPER_NAMES[0],
       servings: last?.servings ?? 1,
       iced: last?.iced ?? false,
       potSize: last?.potSize ?? null,
+      editing: false,
     };
+    let current = null; // 화면에 보이는 레시피 (저장 대상)
+    let computed = null; // 편집 전 계산(또는 기준) 레시피
 
     root.innerHTML = `
       <header class="topbar">
@@ -77,8 +138,10 @@ export function renderRecipe(root, user, { id }) {
       </section>
 
       <section class="card result" aria-live="polite"></section>
+      <button type="button" class="btn-secondary toggle-edit">✎ 직접 수정</button>
 
-      <div class="sticky-actions">
+      <div class="sticky-actions save-area">
+        <label class="base-check"><input type="checkbox" name="setBase" /> <span class="base-check-label"></span></label>
         <button type="button" class="btn-primary save">이 레시피 저장</button>
       </div>
     `;
@@ -88,10 +151,47 @@ export function renderRecipe(root, user, { id }) {
       const el = root.querySelector(`input[name="${name}"][value="${value}"]`);
       if (el) el.checked = true;
     };
+    const dripperName = () => (state.method === '드립' ? state.dripper : state.method);
+
+    function compute() {
+      const input = { ...state, roast: bean.roast, roastDate: bean.roastDate, bean };
+      const base = findBaseBrew(bean, brews, state.method, state.dripper);
+      return base ? recipeFromBase(base, input) : calculateRecipe(input);
+    }
+
+    /** 편집 폼의 값 읽기 */
+    function readEdits() {
+      const num = (name) => root.querySelector(`[name="${name}"]`)?.value;
+      return {
+        doseG: num('e-dose'),
+        waterG: num('e-water'),
+        iceG: num('e-ice'),
+        tempC: num('e-temp'),
+        grindClicks: num('e-grind'),
+        cutoffSec: computed.method === '드립' ? parseTime(num('e-cutoff')) : null,
+        steps: [...root.querySelectorAll('.edit-steps tbody tr')].map((tr) => ({
+          atSec: parseTime(tr.querySelector('.e-at').value),
+          label: tr.querySelector('.e-label').value,
+          waterG: tr.querySelector('.e-water').value,
+          flow: tr.querySelector('.e-flow').value,
+          pattern: tr.querySelector('.e-pattern').value,
+        })),
+      };
+    }
+
+    function refreshEditCheck() {
+      current = applyEdits(computed, readEdits());
+      const cutoffText = root.querySelector('[name="e-cutoff"]')?.value ?? '';
+      if (Number.isNaN(parseTime(cutoffText))) current.issues.unshift('분리 시각은 2:15처럼 분:초로 입력해 주세요.');
+      $('.e-grind-label').textContent = Number.isFinite(current.grindClicks) ? current.grindLabel : '';
+      $('.edit-check').innerHTML = `
+        ${current.issues.length ? `<div class="notice error"><strong>이대로는 레시피가 맞지 않아요.</strong><br>${current.issues.map(esc).join('<br>')}</div>` : '<div class="notice ok-note">구조 점검 통과</div>'}
+        ${current.notes?.length ? `<div class="notice info">규칙 범위와 달라요. 의도한 값이면 괜찮아요.<br>${current.notes.map(esc).join('<br>')}</div>` : ''}`;
+    }
 
     function update() {
-      const recipe = calculateRecipe({ ...state, roast: bean.roast, roastDate: bean.roastDate, bean });
-      if (state.method === '모카포트') state.potSize = recipe.potSize;
+      computed = compute();
+      if (state.method === '모카포트') state.potSize = computed.potSize;
 
       check('method', state.method);
       check('dripper', state.dripper);
@@ -102,29 +202,88 @@ export function renderRecipe(root, user, { id }) {
       $('.pot-hint').textContent = `${state.servings}인분 추천: ${recommendedPotSize(state.servings)}컵`;
       $('.servings').textContent = `${state.servings}인분`;
       $('.minus').disabled = state.servings <= 1;
-      $('.result').innerHTML = recipeResultHtml(recipe);
-      return recipe;
+
+      const isBase = computed.trust.status === 'base';
+      $('.base-check-label').textContent = `맛있게 마셨어요 — 이 원두의 ${dripperName()} 기준 레시피로 지정`;
+      $('.base-check').hidden = isBase && !state.editing; // 이미 기준 레시피 그대로면 다시 지정할 필요 없음
+
+      if (state.editing) {
+        $('.result').innerHTML = editFormHtml(computed);
+        $('.toggle-edit').textContent = '편집 취소 (계산값으로)';
+        refreshEditCheck();
+      } else {
+        current = computed;
+        $('.result').innerHTML = recipeResultHtml(computed);
+        $('.toggle-edit').textContent = '✎ 직접 수정';
+      }
+      return current;
     }
 
+    const leaveEditing = () => { state.editing = false; };
     root.querySelectorAll('input[name="method"]').forEach((el) => el.addEventListener('change', () => {
       state.method = el.value;
       if (state.method === '모카포트') state.potSize = recommendedPotSize(state.servings);
+      leaveEditing();
       update();
     }));
-    root.querySelectorAll('input[name="dripper"]').forEach((el) => el.addEventListener('change', () => { state.dripper = el.value; update(); }));
-    root.querySelectorAll('input[name="iced"]').forEach((el) => el.addEventListener('change', () => { state.iced = el.value === 'true'; update(); }));
-    root.querySelectorAll('input[name="potSize"]').forEach((el) => el.addEventListener('change', () => { state.potSize = Number(el.value); update(); }));
-    $('.minus').addEventListener('click', () => { state.servings = Math.max(1, state.servings - 1); update(); });
-    $('.plus').addEventListener('click', () => { state.servings = Math.min(10, state.servings + 1); update(); });
+    root.querySelectorAll('input[name="dripper"]').forEach((el) => el.addEventListener('change', () => { state.dripper = el.value; leaveEditing(); update(); }));
+    root.querySelectorAll('input[name="iced"]').forEach((el) => el.addEventListener('change', () => { state.iced = el.value === 'true'; leaveEditing(); update(); }));
+    root.querySelectorAll('input[name="potSize"]').forEach((el) => el.addEventListener('change', () => { state.potSize = Number(el.value); leaveEditing(); update(); }));
+    $('.minus').addEventListener('click', () => { state.servings = Math.max(1, state.servings - 1); leaveEditing(); update(); });
+    $('.plus').addEventListener('click', () => { state.servings = Math.min(10, state.servings + 1); leaveEditing(); update(); });
     $('.back').addEventListener('click', () => back(`/beans/${encodeURIComponent(bean.id)}`));
 
+    $('.toggle-edit').addEventListener('click', () => {
+      state.editing = !state.editing;
+      update();
+      if (state.editing) $('.result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    // 편집 폼: 입력할 때마다 점검만 다시 (폼은 다시 그리지 않아 입력 중인 칸이 유지된다)
+    $('.result').addEventListener('input', () => { if (state.editing) refreshEditCheck(); });
+    $('.result').addEventListener('change', () => { if (state.editing) refreshEditCheck(); });
+    $('.result').addEventListener('click', (e) => {
+      if (!state.editing) return;
+      const adj = e.target.closest('[data-adjust]');
+      if (adj) {
+        const input = root.querySelector(`[name="${adj.dataset.adjust}"]`);
+        const by = Number(adj.dataset.by);
+        if (adj.dataset.adjust === 'e-cutoff') {
+          const sec = parseTime(input.value);
+          input.value = formatTime(Math.max(0, (Number.isFinite(sec) ? sec : computed.cutoffSec ?? 0) + by));
+        } else {
+          input.value = (Number(input.value) || 0) + by;
+        }
+        refreshEditCheck();
+        return;
+      }
+      if (e.target.closest('.e-remove')) {
+        e.target.closest('tr').remove();
+        refreshEditCheck();
+        return;
+      }
+      if (e.target.closest('.e-add')) {
+        const rows = root.querySelectorAll('.edit-steps tbody tr');
+        const prev = rows[rows.length - 1];
+        const lastAt = prev ? parseTime(prev.querySelector('.e-at').value) || 0 : 0;
+        const lastWater = prev ? Number(prev.querySelector('.e-water').value) || 0 : 0;
+        root.querySelector('.edit-steps tbody').insertAdjacentHTML('beforeend',
+          editStepRow({ label: `${rows.length}차`, atSec: lastAt + 30, waterG: lastWater, flow: null, pattern: null }, rows.length));
+        refreshEditCheck();
+      }
+    });
+
     $('.save').addEventListener('click', async (e) => {
+      const recipe = current;
+      if (recipe.issues?.length && !confirm(`점검에서 문제가 나왔어요.\n${recipe.issues.join('\n')}\n\n그래도 저장할까요?`)) return;
+      const setBase = root.querySelector('input[name="setBase"]').checked;
       const btn = e.currentTarget;
       btn.disabled = true;
       btn.textContent = '저장 중…';
       try {
-        await addBrew(user.uid, toBrewDoc(update(), bean));
-        toast('레시피를 저장했어요.');
+        const brewId = await addBrew(user.uid, toBrewDoc(recipe, bean));
+        if (setBase) await setBaseBrew(user.uid, bean.id, recipeKey(state.method, state.dripper), brewId);
+        toast(setBase ? '저장하고 기준 레시피로 지정했어요.' : '레시피를 저장했어요.');
         back(`/beans/${encodeURIComponent(bean.id)}`);
       } catch (err) {
         console.error('[레시피 저장]', err);

@@ -1,5 +1,5 @@
 // 원두 Firestore 읽기·쓰기. 세션 동안 목록을 메모리에 캐시해 화면 진입마다 재조회하지 않는다.
-import { addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { FieldPath, addDoc, collection, deleteDoc, deleteField, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase.js';
 
 let cache = null; // { uid, beans: [{ id, ...data }] }
@@ -31,6 +31,20 @@ export async function updateBean(uid, id, fields) {
   await updateDoc(doc(beansCol(uid), id), fields);
   const bean = cache?.uid === uid && cache.beans.find((b) => b.id === id);
   if (bean) Object.assign(bean, fields);
+}
+
+/**
+ * 원두의 기준 레시피 지정·해제. key는 recipeKey(method, dripper) ("드립:하리오 V60 NEO(02)" 등).
+ * key에 공백·괄호가 있어 FieldPath로 지정한다.
+ */
+export async function setBaseBrew(uid, beanId, key, brewId) {
+  await updateDoc(doc(beansCol(uid), beanId), new FieldPath('baseBrews', key), brewId ?? deleteField());
+  const bean = cache?.uid === uid && cache.beans.find((b) => b.id === beanId);
+  if (bean) {
+    bean.baseBrews = { ...(bean.baseBrews ?? {}) };
+    if (brewId) bean.baseBrews[key] = brewId;
+    else delete bean.baseBrews[key];
+  }
 }
 
 export async function deleteBean(uid, id) {

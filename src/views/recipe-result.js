@@ -15,23 +15,24 @@ function stepRow(s, cutoffMeasured) {
 
 function trustHtml(trust) {
   if (!trust) return '';
-  if (trust.status === 'verified') {
-    return `<div class="trust ok">✔ ${esc(trust.label)}<small>${esc(trust.source)}</small></div>`;
-  }
-  if (trust.status === 'derived') {
-    return `
-    <div class="trust derived">
-      <strong>↪ ${esc(trust.label)}</strong>
-      <span>숫자는 같은 드리퍼·로스팅 정도의 기준 레시피와 같아요. 처음 내릴 땐 출발점으로만 보고, 물 빠지는 속도와 맛을 보며 조정하세요.</span>
+  const box = (cls, icon, body = '') => `
+    <div class="trust ${cls}">
+      <strong>${icon} ${esc(trust.label)}</strong>${body}
       <small>${esc(trust.source)}</small>
     </div>`;
+  switch (trust.status) {
+    case 'verified':
+    case 'base':
+      return box('ok', '✔');
+    case 'baseAdapted':
+      return box('derived', '↪');
+    case 'edited':
+      return box('edited', '✎');
+    case 'derived':
+      return box('derived', '↪', '<span>숫자는 같은 드리퍼·로스팅 정도의 기준 레시피와 같아요. 처음 내릴 땐 출발점으로만 보고, 물 빠지는 속도와 맛을 보며 조정하세요.</span>');
+    default:
+      return box('draft', '⚠', '<span>아직 직접 내려서 확인하지 않은 수치예요. 처음 몇 잔은 단계표를 그대로 믿기보다, 물이 빠지는 속도와 맛을 보며 조정하세요. 맛있게 나온 값은 직접 수정해서 기준 레시피로 저장하세요.</span>');
   }
-  return `
-    <div class="trust draft">
-      <strong>⚠ ${esc(trust.label)}</strong>
-      <span>아직 직접 내려서 확인하지 않은 수치예요. 처음 몇 잔은 단계표를 그대로 믿기보다, 물이 빠지는 속도와 맛을 보며 조정하세요. 맛있게 나온 날의 분쇄도와 분리 시간을 알려주시면 확정할게요.</span>
-      <small>출처: ${esc(trust.source)}</small>
-    </div>`;
 }
 
 /**
@@ -49,6 +50,7 @@ export function recipeResultHtml(r) {
 
   return `
     ${r.issues?.length ? `<div class="notice error"><strong>계산 결과에 이상이 있어요. 이 레시피는 그대로 따르지 마세요.</strong><br>${r.issues.map(esc).join('<br>')}</div>` : ''}
+    ${r.notes?.length ? `<div class="notice info">규칙 범위와 달라요. 의도한 값이면 괜찮아요.<br>${r.notes.map(esc).join('<br>')}</div>` : ''}
     ${trustHtml(r.trust)}
     ${r.warnings?.length ? `<div class="notice warn">${r.warnings.map(esc).join('<br>')}</div>` : ''}
     <div class="stat-grid">
