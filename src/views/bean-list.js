@@ -41,8 +41,8 @@ export function renderBeanList(root, user) {
       </span>
     </header>
     <div class="segmented tabs" role="tablist" aria-label="원두 상태">
-      <label><input type="radio" name="tab" value="active" /><span>마시는 중 <b class="count-active"></b></span></label>
-      <label><input type="radio" name="tab" value="finished" /><span>다 마심 <b class="count-finished"></b></span></label>
+      <label><input type="radio" name="tab" value="active" /><span>마시는 중</span></label>
+      <label><input type="radio" name="tab" value="finished" /><span>다 마심</span></label>
     </div>
     <section class="bean-list-wrap"><p class="muted center">불러오는 중…</p></section>
     <div class="sticky-actions">
@@ -58,8 +58,6 @@ export function renderBeanList(root, user) {
 
   function render() {
     const list = groups[lastTab];
-    $('.count-active').textContent = groups.active.length || '';
-    $('.count-finished').textContent = groups.finished.length || '';
     if (list.length) {
       $('.bean-list-wrap').innerHTML = `<ul class="bean-list">${list.map(beanCard).join('')}</ul>`;
     } else if (lastTab === 'active') {
