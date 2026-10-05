@@ -6,8 +6,8 @@ import { brewerIcon, icon } from '../lib/icons.js';
 import { DRIPPERS as DRIPPER_NAMES, METHODS } from '../constants/options.js';
 import { MOKA_POTS } from '../recipe/rules.js';
 import { calculateRecipe, formatTime, recommendedPotSize, referenceDripperFor, toBrewDoc } from '../recipe/calc.js';
-import { applyEdits, findBaseBrew, parseTime, recipeFromBase, recipeKey } from '../recipe/base.js';
-import { getBean, setBaseBrew } from '../beans/repo.js';
+import { applyEdits, findBaseBrew, findPreviousBaseBrew, markFromPrevious, previousBaseSetting, parseTime, recipeFromBase, recipeKey } from '../recipe/base.js';
+import { getBean, loadBeans, setBaseBrew } from '../beans/repo.js';
 import { addBrew, loadBrews, sortBrewsNewest } from '../brews/repo.js';
 import { beanSummary } from '../beans/view-model.js';
 import { esc, options, toast } from '../lib/dom.js';
@@ -85,24 +85,24 @@ export function renderRecipe(root, user, { id }) {
   root.innerHTML = '<p class="muted center">불러오는 중…</p>';
   let alive = true;
 
-  Promise.all([getBean(user.uid, id), loadBrews(user.uid)])
-    .then(([bean, brews]) => {
+  Promise.all([getBean(user.uid, id), loadBrews(user.uid), loadBeans(user.uid)])
+    .then(([bean, brews, beans]) => {
       if (!alive) return;
       if (!bean) {
         toast('원두를 찾지 못했어요.');
         navigate('/', { replace: true });
         return;
       }
-      render(bean, brews);
+      render(bean, brews, beans);
     })
     .catch((err) => {
       console.error('[레시피]', err);
       if (alive) root.innerHTML = '<p class="err center">정보를 불러오지 못했어요.</p>';
     });
 
-  function render(bean, brews) {
-    const last = sortBrewsNewest(brews.filter((b) => b.beanId === bean.id))[0];
-    // 이 원두로 마지막에 저장한 설정 → 이 원두용으로 만든 드리퍼 → 첫 드리퍼
+  function render(bean, brews, beans) {
+    // 이 원두로 마지막에 저장한 설정 → (다시 산 원두면) 지난번 같은 원두의 기준 레시피 설정 → 이 원두용으로 만든 드리퍼 → 첫 드리퍼
+    const last = sortBrewsNewest(brews.filter((b) => b.beanId === bean.id))[0] ?? previousBaseSetting(bean, beans, brews);
     const state = {
       method: last?.method ?? '드립',
       dripper: last?.dripper ?? referenceDripperFor(bean) ?? DRIPPER_NAMES[0],
@@ -162,7 +162,11 @@ export function renderRecipe(root, user, { id }) {
     function compute() {
       const input = { ...state, roast: bean.roast, roastDate: bean.roastDate, bean };
       const base = findBaseBrew(bean, brews, state.method, state.dripper);
-      return base ? recipeFromBase(base, input) : calculateRecipe(input);
+      if (base) return recipeFromBase(base, input);
+      // 다시 산 원두: 이 원두의 기준 레시피가 없으면 지난번 같은 원두의 기준 레시피에서 시작
+      const prev = findPreviousBaseBrew(bean, beans, brews, state.method, state.dripper);
+      if (prev) return markFromPrevious(recipeFromBase(prev.brew, input), prev.fromBean, prev.brew);
+      return calculateRecipe(input);
     }
 
     /** 편집 폼의 값 읽기 */

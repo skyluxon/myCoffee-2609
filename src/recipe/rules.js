@@ -15,6 +15,7 @@ export const TRUST_LABEL = {
   draft: '아직 확인하지 않은 초안',
   base: '이 원두로 직접 확인한 레시피',
   baseAdapted: '이 원두 기준 레시피를 인원·온도에 맞춘 출발점',
+  basePrev: '지난번 같은 원두의 기준 레시피',
   edited: '직접 수정한 레시피',
 };
 

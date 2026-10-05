@@ -28,6 +28,7 @@ function trustHtml(trust) {
     case 'base':
       return box('ok', '✔');
     case 'baseAdapted':
+    case 'basePrev':
       return box('derived', '↪');
     case 'edited':
       return box('edited', '✎');

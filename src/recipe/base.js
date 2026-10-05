@@ -3,7 +3,8 @@
 // - 직접 수정: 계산된 레시피의 수치·단계를 사용자가 고친 것. 자동 점검(checkRecipe)은 그대로 적용한다.
 import { calculateRecipe, checkRanges, checkStructure, formatClicks, roundTo, tasteAdjustments } from './calc.js';
 import { SERVING_TIME_FACTOR, TIME_ROUND_SEC, TRUST_LABEL, WATER_ROUND_G } from './rules.js';
-import { formatDate } from '../beans/view-model.js';
+import { asDate, formatDate } from '../beans/view-model.js';
+import { isSameBean } from '../beans/bean.js';
 
 /** 기준 레시피를 나누는 단위: 드립은 드리퍼별, 나머지는 도구별 */
 export function recipeKey(method, dripper) {
@@ -14,6 +15,50 @@ export function recipeKey(method, dripper) {
 export function findBaseBrew(bean, brews, method, dripper) {
   const id = bean.baseBrews?.[recipeKey(method, dripper)];
   return id ? brews.find((b) => b.id === id && b.beanId === bean.id) ?? null : null;
+}
+
+/**
+ * 다시 산 원두용: 이 원두에 기준 레시피가 없을 때, 지난번 같은 원두(brand+name)의 기준 레시피.
+ * 같은 원두가 여러 번이면 가장 최근에 산 것부터 찾는다. 없으면 null.
+ * @returns {{ brew: object, fromBean: object } | null}
+ */
+export function findPreviousBaseBrew(bean, beans, brews, method, dripper) {
+  const prev = beans
+    .filter((b) => b.id !== bean.id && isSameBean(b, bean))
+    .sort((a, b) => (asDate(b.purchaseDate)?.getTime() ?? 0) - (asDate(a.purchaseDate)?.getTime() ?? 0));
+  for (const p of prev) {
+    const brew = findBaseBrew(p, brews, method, dripper);
+    if (brew) return { brew, fromBean: p };
+  }
+  return null;
+}
+
+/** 다시 산 원두를 처음 열 때 쓸 설정: 지난번 같은 원두의 가장 최근 기준 레시피의 도구·드리퍼·인원·핫/아이스 */
+export function previousBaseSetting(bean, beans, brews) {
+  const prev = beans
+    .filter((b) => b.id !== bean.id && isSameBean(b, bean))
+    .sort((a, b) => (asDate(b.purchaseDate)?.getTime() ?? 0) - (asDate(a.purchaseDate)?.getTime() ?? 0));
+  for (const p of prev) {
+    const ids = Object.values(p.baseBrews ?? {});
+    const brew = brews
+      .filter((b) => ids.includes(b.id) && b.beanId === p.id)
+      .sort((a, b) => (asDate(b.createdAt)?.getTime() ?? 0) - (asDate(a.createdAt)?.getTime() ?? 0))[0];
+    if (brew) return { method: brew.method, dripper: brew.dripper, servings: brew.servings, iced: !!brew.iced, potSize: brew.potSize };
+  }
+  return null;
+}
+
+/** 지난번 같은 원두의 기준 레시피에서 시작했음을 표시 (출처를 숨기지 않는다) */
+export function markFromPrevious(recipe, fromBean, baseBrew) {
+  return {
+    ...recipe,
+    trust: {
+      status: 'basePrev',
+      label: TRUST_LABEL.basePrev,
+      source: `${formatDate(fromBean.purchaseDate)}에 산 같은 원두의 기준 레시피(${formatDate(baseBrew.createdAt)} 저장)예요. 이번 봉투는 로스팅일이 달라 물 빠지는 속도와 맛이 다를 수 있어요. 마셔보고 맞으면 이 원두의 기준 레시피로 지정하세요.`,
+      forThisBean: false,
+    },
+  };
 }
 
 const signed = (n, unit) => `${n > 0 ? '+' : ''}${n}${unit}`;

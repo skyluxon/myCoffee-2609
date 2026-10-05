@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculateRecipe, toBrewDoc } from '../../src/recipe/calc.js';
-import { applyEdits, findBaseBrew, parseTime, recipeFromBase, recipeKey } from '../../src/recipe/base.js';
+import { applyEdits, findBaseBrew, findPreviousBaseBrew, markFromPrevious, parseTime, previousBaseSetting, recipeFromBase, recipeKey } from '../../src/recipe/base.js';
 
 const today = new Date(2026, 9, 6);
 const neo = '하리오 V60 NEO(02)';
@@ -156,5 +156,37 @@ describe('시간 입력', () => {
     expect(parseTime('')).toBeNull();
     expect(parseTime('2:75')).toBeNaN();
     expect(parseTime('abc')).toBeNaN();
+  });
+});
+
+describe('다시 산 원두: 지난번 같은 원두의 기준 레시피에서 시작', () => {
+  const kalita = '칼리타 102';
+  const oldBag = { id: 'old', brand: 'Coffee Libre', name: '노 서프라이즈', purchaseDate: new Date(2026, 9, 1), baseBrews: { [recipeKey('드립', kalita)]: 'k1' } };
+  const olderBag = { id: 'older', brand: 'coffee libre', name: '노 서프라이즈', purchaseDate: new Date(2026, 7, 1), baseBrews: { [recipeKey('드립', kalita)]: 'k0' } };
+  const newBag = { id: 'new', brand: 'Coffee Libre', name: '노 서프라이즈', roast: '미디엄', purchaseDate: new Date(2026, 9, 20), origin: { country: '블렌드' } };
+  const k1 = { id: 'k1', beanId: 'old', method: '드립', dripper: kalita, servings: 1, iced: false, potSize: null, createdAt: new Date(2026, 9, 5), doseG: 16, waterG: 180, bypassG: 20, tempC: 90, grindClicks: 230, cutoffSec: 130, steps: [{ label: '뜸', waterG: 35, atSec: 0 }, { label: '1차', waterG: 110, atSec: 40 }, { label: '2차', waterG: 180, atSec: 70 }, { label: '분리', waterG: 180, atSec: 130 }] };
+  const k0 = { ...k1, id: 'k0', beanId: 'older', grindClicks: 240 };
+  const beans = [olderBag, oldBag, newBag];
+  const brews = [k0, k1];
+
+  it('가장 최근에 산 같은 원두의 기준 레시피를 찾는다', () => {
+    const p = findPreviousBaseBrew(newBag, beans, brews, '드립', kalita);
+    expect(p.brew.id).toBe('k1');
+    expect(p.fromBean.id).toBe('old');
+    expect(findPreviousBaseBrew(newBag, beans, brews, '드립', '하리오 V60 NEO(02)')).toBeNull();
+    expect(findPreviousBaseBrew({ ...newBag, name: '다른 원두' }, beans, brews, '드립', kalita)).toBeNull();
+  });
+
+  it('처음 열 때 설정도 지난번 기준 레시피를 따른다', () => {
+    expect(previousBaseSetting(newBag, beans, brews)).toEqual({ method: '드립', dripper: kalita, servings: 1, iced: false, potSize: null });
+  });
+
+  it('값은 지난번 기준 레시피 그대로, 출처는 "지난번 같은 원두"로 표시', () => {
+    const p = findPreviousBaseBrew(newBag, beans, brews, '드립', kalita);
+    const r = markFromPrevious(recipeFromBase(p.brew, input({ dripper: kalita, bean: newBag, roastDate: null })), p.fromBean, p.brew);
+    expect(r).toMatchObject({ doseG: 16, waterG: 180, bypassG: 20, tempC: 90, grindClicks: 230, cutoffSec: 130, fromBrewId: 'k1' });
+    expect(r.trust).toMatchObject({ status: 'basePrev', label: '지난번 같은 원두의 기준 레시피', forThisBean: false });
+    expect(r.trust.source).toContain('2026.10.01에 산 같은 원두');
+    expect(r.trust.source).toContain('로스팅일이 달라');
   });
 });
