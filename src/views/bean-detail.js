@@ -1,7 +1,8 @@
-// 원두 상세: 사진에서 읽은 정보 + 구매 정보, 수정·삭제
-// (남은 양·다 마심·총평은 7단계에서 붙인다)
+// 원두 상세: 사진에서 읽은 정보 + 구매 정보, 레시피, 총평, 다 마심, 수정·삭제
+// (남은 양 표시는 만들지 않는다 — 2026-10-05 사용자 결정)
 import { REPURCHASE, processLabel } from '../constants/options.js';
-import { deleteBean, getBean } from '../beans/repo.js';
+import { deleteBean, getBean, updateBean } from '../beans/repo.js';
+import { TASTING_ITEMS } from '../beans/review.js';
 import { loadBrews, sortBrewsNewest } from '../brews/repo.js';
 import { brewRow, isBaseBrew } from './brews.js';
 import { daysSinceRoast, formatDate, formatPrice, pricePer100g } from '../beans/view-model.js';
@@ -30,6 +31,32 @@ function blendTable(blend) {
           </tr>`).join('')}
       </tbody>
     </table>`;
+}
+
+function reviewHtml(bean, brews) {
+  const r = bean.review;
+  if (!r) {
+    return `
+      <p class="muted">아직 총평이 없어요. 마시는 중에도 쓸 수 있고, 언제든 고칠 수 있어요.</p>
+      <button type="button" class="btn-secondary write-review">총평 쓰기</button>`;
+  }
+  const rep = REPURCHASE.find((x) => x.value === r.repurchase);
+  const best = brews.find((b) => b.id === r.bestBrewId);
+  return `
+    <div class="review-head">
+      ${rep ? `<span class="review-rep">${rep.emoji} ${esc(rep.label)}</span>` : ''}
+      <span class="review-stars" aria-label="평점 ${r.rating}점">${'★'.repeat(r.rating)}<span class="muted">${'☆'.repeat(5 - r.rating)}</span></span>
+    </div>
+    ${r.summary ? `<p class="review-summary">“${esc(r.summary)}”</p>` : ''}
+    <dl class="tasting-bars">
+      ${TASTING_ITEMS.map(({ key, label }) => `
+        <div class="tbar"><dt>${label}</dt><dd><span class="tbar-track"><span class="tbar-fill" style="width:${(r.tasting?.[key] ?? 0) * 20}%"></span></span><b>${r.tasting?.[key] ?? '–'}</b></dd></div>`).join('')}
+    </dl>
+    ${r.feltNotes?.length ? `<div class="chips static">${r.feltNotes.map((n) => `<span class="chip-static${bean.cupNotes?.includes(n) ? '' : ' own'}">${esc(n)}</span>`).join('')}</div>` : ''}
+    ${best ? `<p class="small">베스트 레시피: <a href="#/brews/${encodeURIComponent(best.id)}">${esc(best.method === '드립' ? best.dripper : best.method)} · ${best.doseG}g/${best.waterG}g${best.bypassG ? ` + 물 ${best.bypassG}g` : ''} · ${best.tempC}℃ · ${best.grindClicks}클릭</a></p>` : ''}
+    ${r.nextTime ? `<p class="small"><b>다음엔:</b> ${esc(r.nextTime)}</p>` : ''}
+    <p class="muted small">${formatDate(r.updatedAt)} 작성</p>
+    <button type="button" class="btn-secondary write-review">총평 수정</button>`;
 }
 
 function roastText(bean) {
@@ -79,6 +106,9 @@ export function renderBeanDetail(root, user, { id }) {
           ${isBlend ? '<span class="tag">블렌드</span>' : ''}
           ${rep ? `<span class="tag">${rep.emoji} ${esc(rep.label)}</span>` : ''}
         </div>
+        ${bean.status === 'finished'
+          ? '<button type="button" class="btn-text undo-finish">다시 마시는 중으로</button>'
+          : '<button type="button" class="btn-secondary finish">☕ 다 마심</button>'}
       </section>
 
       <section class="card">
@@ -86,6 +116,11 @@ export function renderBeanDetail(root, user, { id }) {
         ${brews.length ? `<ul class="brew-list">${brews.slice(0, 5).map((b) => brewRow(b, null, isBaseBrew(b, bean))).join('')}</ul>` : '<p class="muted">아직 저장한 레시피가 없어요.</p>'}
         ${brews.length > 5 ? '<p class="small"><a href="#/brews">전체 기록 보기</a></p>' : ''}
         <button type="button" class="btn-primary make-recipe">레시피 만들기</button>
+      </section>
+
+      <section class="card review-card">
+        <h2>총평</h2>
+        ${reviewHtml(bean, brews)}
       </section>
 
       <section class="card">
@@ -126,6 +161,32 @@ export function renderBeanDetail(root, user, { id }) {
     `;
 
     root.querySelector('.back').addEventListener('click', () => back('/'));
+    root.querySelector('.write-review').addEventListener('click', () => navigate(`/beans/${encodeURIComponent(bean.id)}/review`));
+    // 다 마심: 상태를 바꾸고 총평 화면으로
+    root.querySelector('.finish')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try {
+        await updateBean(user.uid, bean.id, { status: 'finished' });
+        toast(bean.review ? '다 마심으로 바꿨어요.' : '다 마심으로 바꿨어요. 총평을 남겨 주세요.');
+        navigate(`/beans/${encodeURIComponent(bean.id)}/review`);
+      } catch (err) {
+        console.error('[다 마심]', err);
+        toast('바꾸지 못했어요. 잠시 후 다시 시도해 주세요.');
+        e.target.disabled = false;
+      }
+    });
+    root.querySelector('.undo-finish')?.addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try {
+        await updateBean(user.uid, bean.id, { status: 'active' });
+        toast('마시는 중으로 되돌렸어요.');
+        render(bean, brews);
+      } catch (err) {
+        console.error('[마시는 중으로]', err);
+        toast('바꾸지 못했어요.');
+        e.target.disabled = false;
+      }
+    });
     root.querySelector('.make-recipe').addEventListener('click', () => navigate(`/beans/${encodeURIComponent(bean.id)}/recipe`));
     root.querySelector('.edit').addEventListener('click', () => navigate(`/beans/${encodeURIComponent(bean.id)}/edit`));
     root.querySelector('.delete').addEventListener('click', async (e) => {

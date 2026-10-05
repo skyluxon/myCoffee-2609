@@ -14,6 +14,7 @@ import {
   validateBean,
 } from '../beans/bean.js';
 import { addBean, loadBeans, recentValues, toDate, updateBean } from '../beans/repo.js';
+import { loadBrews } from '../brews/repo.js';
 import { beanToFormValues, editableFields } from '../beans/view-model.js';
 import { esc, options, toast } from '../lib/dom.js';
 import { back, navigate } from '../router.js';
@@ -27,6 +28,7 @@ const emptyBlendRow = () => ({ country: '', region: '', grade: '', process: '', 
 export function renderBeanForm(root, user, params = {}) {
   const editId = params.id ?? null;
   let beans = [];
+  let brews = []; // 같은 원두를 다시 살 때 지난 베스트 레시피를 보여주려고
   let blendRows = [];
   let saving = false;
 
@@ -348,8 +350,12 @@ export function renderBeanForm(root, user, params = {}) {
     if (!prev.length) return;
     const last = prev[0];
     const date = toDate(last.purchaseDate);
-    const review = prev.find((b) => b.review)?.review;
+    const reviewed = prev.find((b) => b.review);
+    const review = reviewed?.review;
     const rep = review && REPURCHASE.find((r) => r.value === review.repurchase);
+    // 베스트 레시피: 총평에서 고른 레시피, 없으면 그 원두의 기준 레시피
+    const bestId = review?.bestBrewId ?? prev.map((b) => Object.values(b.baseBrews ?? {})[0]).find(Boolean);
+    const best = bestId ? brews.find((b) => b.id === bestId) : null;
     el.innerHTML = `
       <p><strong>이전에 산 원두예요</strong> · ${prev.length}번 구매${date ? `, 최근 ${toDateInput(date)}` : ''}</p>
       ${review ? `
@@ -359,6 +365,7 @@ export function renderBeanForm(root, user, params = {}) {
           ${review.summary ? `<li>“${esc(review.summary)}”</li>` : ''}
           ${review.nextTime ? `<li>다음엔: ${esc(review.nextTime)}</li>` : ''}
         </ul>` : '<p class="muted">아직 남긴 총평이 없어요.</p>'}
+      ${best ? `<p>베스트 레시피: <a href="#/brews/${encodeURIComponent(best.id)}">${esc(best.method === '드립' ? best.dripper : best.method)} · ${best.doseG}g/${best.waterG}g${best.bypassG ? ` + 물 ${best.bypassG}g` : ''} · ${best.tempC}℃ · ${best.grindClicks}클릭</a></p>` : ''}
     `;
   }
 
@@ -638,10 +645,11 @@ export function renderBeanForm(root, user, params = {}) {
   updateMode();
 
   let alive = true;
-  loadBeans(user.uid)
-    .then((list) => {
+  Promise.all([loadBeans(user.uid), loadBrews(user.uid)])
+    .then(([list, brewList]) => {
       if (!alive) return;
       beans = list;
+      brews = brewList;
       $('#brand-list').innerHTML = recentValues(beans, 'brand').map((b) => `<option value="${esc(b)}">`).join('');
       $('#shop-list').innerHTML = recentValues(beans, 'shop').map((s) => `<option value="${esc(s)}">`).join('');
       if (editId) {

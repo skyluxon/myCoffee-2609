@@ -9,6 +9,7 @@ import { renderBeanList } from './views/bean-list.js';
 import { renderBeanDetail } from './views/bean-detail.js';
 import { renderBeanForm } from './views/bean-form.js';
 import { renderRecipe } from './views/recipe.js';
+import { renderReview } from './views/review.js';
 import { renderBrewDetail, renderBrewList } from './views/brews.js';
 
 const root = document.querySelector('#app');
@@ -20,6 +21,7 @@ route('/beans/new', () => renderBeanForm(root, user)); // '/beans/:id'보다 먼
 route('/beans/:id', (p) => renderBeanDetail(root, user, p));
 route('/beans/:id/edit', (p) => renderBeanForm(root, user, p));
 route('/beans/:id/recipe', (p) => renderRecipe(root, user, p));
+route('/beans/:id/review', (p) => renderReview(root, user, p));
 route('/brews', () => renderBrewList(root, user));
 route('/brews/:id', (p) => renderBrewDetail(root, user, p));
 

@@ -361,3 +361,42 @@ a.btn-text { display: inline-flex; align-items: center; min-height: var(--tap); 
 .e-add { margin: 8px 0 12px; }
 .notice.ok-note { background: #eaf4ea; color: #1f5f22; }
 .bypass-row td { background: #eef6fb; }
+
+/* 총평 */
+.finish { margin-top: 12px; }
+.undo-finish { margin-top: 6px; padding-left: 0; font-size: 0.9rem; }
+.review-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.review-rep { font-weight: 600; }
+.review-stars { color: #c8901a; font-size: 1.1rem; letter-spacing: 1px; }
+.review-summary { margin: 0 0 10px; font-size: 1rem; }
+.tasting-bars { margin: 0 0 10px; }
+.tbar { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 8px; padding: 3px 0; font-size: 0.88rem; }
+.tbar dt { color: var(--muted); }
+.tbar dd { margin: 0; display: flex; align-items: center; gap: 8px; }
+.tbar-track { flex: 1; height: 8px; background: #f1ebe4; border-radius: 999px; overflow: hidden; }
+.tbar-fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.tbar b { width: 14px; text-align: right; font-weight: 600; }
+.chip-static.own { background: #eef2f8; }
+.review-form .field > span .optional { color: var(--muted); font-weight: 400; font-style: normal; }
+.repurchase-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.repurchase { position: relative; }
+.repurchase input { position: absolute; opacity: 0; pointer-events: none; }
+.repurchase span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; border: 1px solid #d8cfc6; border-radius: 12px; background: #fff; font-size: 0.85rem; cursor: pointer; }
+.repurchase span b { font-size: 1.5rem; font-weight: 400; }
+.repurchase input:checked + span { border-color: var(--accent); background: #f6efe8; font-weight: 600; box-shadow: 0 0 0 1px var(--accent) inset; }
+.repurchase input:focus-visible + span, .score input:focus-visible + span { outline: 2px solid var(--accent); }
+.score-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.score { position: relative; }
+.score input { position: absolute; opacity: 0; pointer-events: none; }
+.score span { display: flex; align-items: center; justify-content: center; min-height: var(--tap); border: 1px solid #d8cfc6; border-radius: 10px; background: #fff; cursor: pointer; font-size: 0.85rem; white-space: nowrap; overflow: hidden; }
+.score input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.field[data-field="rating"] .score span { color: #c8901a; font-size: 0.75rem; letter-spacing: -1px; }
+.field[data-field="rating"] .score input:checked + span { color: #fff; }
+.tasting { margin-bottom: 10px; }
+.field.invalid .score-row, .field.invalid .repurchase-row { outline: 1px solid var(--err); outline-offset: 3px; border-radius: 10px; }
+.felt-chips { margin-bottom: 10px; }
+.chip input[type="checkbox"] { position: absolute; opacity: 0; pointer-events: none; }
+.chip input[type="checkbox"]:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.best-list { display: flex; flex-direction: column; gap: 6px; }
+.best { display: flex; align-items: flex-start; gap: 10px; min-height: var(--tap); padding: 10px 12px; border: 1px solid #ece4db; border-radius: 10px; cursor: pointer; font-size: 0.9rem; }
+.best input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
