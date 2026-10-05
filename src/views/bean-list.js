@@ -1,4 +1,6 @@
 // 원두 목록 (홈): 마시는 중 / 다 마심, 최근 구매순, 재구매 의사 배지
+import { appBar, barTabs } from './appbar.js';
+import { icon, brewerIcon } from '../lib/icons.js';
 import { signOut } from '../auth.js';
 import { REPURCHASE } from '../constants/options.js';
 import { loadBeans } from '../beans/repo.js';
@@ -33,23 +35,20 @@ function beanCard(bean) {
 
 export function renderBeanList(root, user) {
   root.innerHTML = `
-    <header class="topbar">
-      <h1>☕ myCoffee</h1>
-      <span class="topbar-actions">
-        <button type="button" class="btn-add new-bean">+ 원두 등록</button>
+    ${appBar({
+      title: 'myCoffee',
+      logo: true,
+      actions: `
+        <button type="button" class="btn-add new-bean">${icon('plus', { size: 18 })}원두 등록</button>
         <span class="menu-wrap">
-          <button type="button" class="btn-icon menu-toggle" aria-label="메뉴" aria-haspopup="true" aria-expanded="false">⋮</button>
+          <button type="button" class="appbar-btn menu-toggle" aria-label="메뉴" aria-haspopup="true" aria-expanded="false">${icon('more')}</button>
           <span class="menu-pop" hidden>
             <span class="menu-user"></span>
             <button type="button" id="logout" class="menu-item">로그아웃</button>
           </span>
-        </span>
-      </span>
-    </header>
-    <div class="segmented tabs" role="tablist" aria-label="원두 상태">
-      <label><input type="radio" name="tab" value="active" /><span>마시는 중</span></label>
-      <label><input type="radio" name="tab" value="finished" /><span>다 마심</span></label>
-    </div>
+        </span>`,
+      tabs: barTabs('tab', [{ value: 'active', label: '마시는 중' }, { value: 'finished', label: '다 마심' }], lastTab),
+    })}
     <section class="bean-list-wrap"><p class="muted center">불러오는 중…</p></section>
   `;
   const $ = (s) => root.querySelector(s);

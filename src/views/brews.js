@@ -1,4 +1,6 @@
 // 기록: 저장된 레시피 이력과 레시피 하나 보기
+import { appBar } from './appbar.js';
+import { brewerIcon, icon } from '../lib/icons.js';
 import { DRIPPERS as DRIPPER_RULES, TRUST_LABEL } from '../recipe/rules.js';
 import { checkRanges, checkRecipe, checkStructure, formatClicks, formatTime, tasteAdjustments, trustFor } from '../recipe/calc.js';
 import { recipeKey } from '../recipe/base.js';
@@ -25,18 +27,27 @@ export function isBaseBrew(brew, bean) {
   return !!bean && Object.values(bean.baseBrews ?? {}).includes(brew.id);
 }
 
-/** 저장된 기록 하나를 링크 줄로 */
+/** 저장된 기록 하나를 카드로: 왼쪽 드리퍼 아이콘, 오른쪽 아이콘+값 */
 export function brewRow(brew, beanName, isBase = false) {
+  const mini = (ic, v) => `<span class="bmini">${icon(ic, { size: 15 })}${v}</span>`;
   return `
     <li>
-      <a class="brew-row" href="#/brews/${encodeURIComponent(brew.id)}">
-        <span>
-          ${beanName != null ? `<strong>${esc(beanName)}</strong><br>` : ''}
-          ${isBase ? '<span class="base-badge">★ 기준 레시피</span> ' : ''}${brew.edited ? '<span class="edited-badge">직접 수정</span> ' : ''}
-          <span class="muted">${esc(brewSummary(brew))}</span>
+      <a class="brew-card" href="#/brews/${encodeURIComponent(brew.id)}">
+        <span class="brew-card-icon">
+          <span class="icon-circle">${icon(brewerIcon(brew.method, brew.dripper), { size: 28 })}</span>
+          ${isBase ? '<span class="base-badge">★ 기준</span>' : ''}
         </span>
-        <span class="brew-row-side muted">
-          ${formatDate(brew.createdAt)}<br>${brew.grindClicks}클릭${brew.cutoffSec != null ? ` · ${formatTime(brew.cutoffSec)}` : ''}
+        <span class="brew-card-body">
+          ${beanName != null ? `<strong class="brew-card-title">${esc(beanName)}</strong>` : ''}
+          <span class="brew-card-sub">${esc(brewSummary(brew))}${brew.edited ? ' · <span class="edited-badge">직접 수정</span>' : ''}</span>
+          <span class="brew-card-vals">
+            ${mini('bean', `${brew.doseG}g`)}
+            ${mini('drop', `${brew.waterG}${brew.bypassG ? `+${brew.bypassG}` : ''}g`)}
+            ${mini('temp', `${brew.tempC}℃`)}
+            ${mini('timer', brew.cutoffSec != null ? formatTime(brew.cutoffSec) : '—')}
+            ${mini('grinder', `${brew.grindClicks}`)}
+            <span class="bmini muted">${formatDate(brew.createdAt)}</span>
+          </span>
         </span>
       </a>
     </li>`;
@@ -44,9 +55,7 @@ export function brewRow(brew, beanName, isBase = false) {
 
 export function renderBrewList(root, user) {
   root.innerHTML = `
-    <header class="topbar">
-      <h1>기록</h1>
-    </header>
+    ${appBar({ title: '기록' })}
     <section class="brew-list-wrap"><p class="muted center">불러오는 중…</p></section>
   `;
   let alive = true;
@@ -106,11 +115,7 @@ export function renderBrewDetail(root, user, { id }) {
       const key = recipeKey(brew.method, brew.dripper);
 
       root.innerHTML = `
-        <header class="topbar">
-          <button type="button" class="btn-text back">‹ 뒤로</button>
-          <h1>저장한 레시피</h1>
-          <span class="topbar-spacer"></span>
-        </header>
+        ${appBar({ title: '저장한 레시피', back: '뒤로' })}
         <section class="card">
           <p class="recipe-bean">
             ${bean ? `<a href="#/beans/${encodeURIComponent(bean.id)}"><span class="bean-brand">${esc(bean.brand)}</span><br><strong>${esc(bean.name)}</strong></a>` : `<strong>${esc(brew.brand)}</strong> <small class="muted">(삭제된 원두)</small>`}

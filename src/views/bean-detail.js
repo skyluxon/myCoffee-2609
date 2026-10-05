@@ -1,8 +1,9 @@
 // 원두 상세: 사진에서 읽은 정보 + 구매 정보, 레시피, 총평, 다 마심, 수정·삭제
 // (남은 양 표시는 만들지 않는다 — 2026-10-05 사용자 결정)
+import { appBar, barIconButton } from './appbar.js';
 import { REPURCHASE, processLabel } from '../constants/options.js';
 import { deleteBean, getBean, updateBean } from '../beans/repo.js';
-import { TASTING_ITEMS } from '../beans/review.js';
+import { radarSvg } from './radar.js';
 import { loadBrews, sortBrewsNewest } from '../brews/repo.js';
 import { brewRow, isBaseBrew } from './brews.js';
 import { daysSinceRoast, formatDate, formatPrice, pricePer100g } from '../beans/view-model.js';
@@ -48,10 +49,7 @@ function reviewHtml(bean, brews) {
       <span class="review-stars" aria-label="평점 ${r.rating}점">${'★'.repeat(r.rating)}<span class="muted">${'☆'.repeat(5 - r.rating)}</span></span>
     </div>
     ${r.summary ? `<p class="review-summary">“${esc(r.summary)}”</p>` : ''}
-    <dl class="tasting-bars">
-      ${TASTING_ITEMS.map(({ key, label }) => `
-        <div class="tbar"><dt>${label}</dt><dd><span class="tbar-track"><span class="tbar-fill" style="width:${(r.tasting?.[key] ?? 0) * 20}%"></span></span><b>${r.tasting?.[key] ?? '–'}</b></dd></div>`).join('')}
-    </dl>
+    <div class="radar-wrap">${radarSvg(r.tasting)}</div>
     ${r.feltNotes?.length ? `<div class="chips static">${r.feltNotes.map((n) => `<span class="chip-static${bean.cupNotes?.includes(n) ? '' : ' own'}">${esc(n)}</span>`).join('')}</div>` : ''}
     ${best ? `<p class="small">베스트 레시피: <a href="#/brews/${encodeURIComponent(best.id)}">${esc(best.method === '드립' ? best.dripper : best.method)} · ${best.doseG}g/${best.waterG}g${best.bypassG ? ` + 물 ${best.bypassG}g` : ''} · ${best.tempC}℃ · ${best.grindClicks}클릭</a></p>` : ''}
     ${r.nextTime ? `<p class="small"><b>다음엔:</b> ${esc(r.nextTime)}</p>` : ''}
@@ -75,7 +73,7 @@ export function renderBeanDetail(root, user, { id }) {
       if (!alive) return;
       if (!bean) {
         root.innerHTML = `
-          <header class="topbar"><button type="button" class="btn-text back">‹ 목록</button></header>
+          ${appBar({ title: '원두', back: '목록으로' })}
           <p class="center">원두를 찾지 못했어요.</p>`;
         root.querySelector('.back').addEventListener('click', () => navigate('/'));
         return;
@@ -93,10 +91,7 @@ export function renderBeanDetail(root, user, { id }) {
     const per100 = pricePer100g(bean.price, bean.weightG);
 
     root.innerHTML = `
-      <header class="topbar">
-        <button type="button" class="btn-text back">‹ 목록</button>
-        <button type="button" class="btn-text edit">수정</button>
-      </header>
+      ${appBar({ title: '원두', back: '목록으로', actions: barIconButton('edit', 'edit', '원두 정보 수정') })}
 
       <section class="card detail-head">
         <span class="bean-brand">${esc(bean.brand)}</span>

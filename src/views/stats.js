@@ -1,4 +1,5 @@
 // 통계 화면: [구매] [취향] 탭, 기간 선택. 차트는 HTML 막대로 그린다. (기준: CLAUDE.md "통계")
+import { appBar, barTabs } from './appbar.js';
 import { REPURCHASE, ROASTS } from '../constants/options.js';
 import { TASTING_ITEMS } from '../beans/review.js';
 import { loadBeans } from '../beans/repo.js';
@@ -23,6 +24,12 @@ const METRIC = {
 const seg = (name, items, current) => `
   <div class="segmented stats-seg" role="tablist">
     ${items.map(({ value, label }) => `<label><input type="radio" name="${name}" value="${value}" ${value === current ? 'checked' : ''} /><span>${esc(label)}</span></label>`).join('')}
+  </div>`;
+
+/** 작은 칩 선택 (기간처럼 화면 안에서 범위를 바꾸는 것) */
+const chips = (name, items, current) => `
+  <div class="chip-row" role="radiogroup">
+    ${items.map(({ value, label }) => `<label class="chip-sm"><input type="radio" name="${name}" value="${value}" ${value === current ? 'checked' : ''} /><span>${esc(label)}</span></label>`).join('')}
   </div>`;
 
 /** 가로 막대 줄들 */
@@ -228,11 +235,8 @@ export function renderStats(root, user) {
   function render() {
     const beans = filterByPeriod(allBeans, ui.period);
     root.innerHTML = `
-      <header class="topbar">
-        <h1>통계</h1>
-      </header>
-      ${seg('tab', [{ value: 'buy', label: '구매' }, { value: 'taste', label: '취향' }], ui.tab)}
-      ${seg('period', PERIODS, ui.period)}
+      ${appBar({ title: '통계', tabs: barTabs('tab', [{ value: 'buy', label: '구매' }, { value: 'taste', label: '취향' }], ui.tab) })}
+      ${chips('period', PERIODS, ui.period)}
       ${beans.length ? (ui.tab === 'buy' ? buyTab(beans) : tasteTab(beans)) : '<div class="card empty"><p class="muted">이 기간에 구매한 원두가 없어요.</p></div>'}
     `;
   }

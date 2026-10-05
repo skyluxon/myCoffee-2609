@@ -1,4 +1,5 @@
 // 원두 총평 작성·수정: 대부분 탭으로 끝나게. 글은 선택.
+import { appBar } from './appbar.js';
 import { REPURCHASE } from '../constants/options.js';
 import { getBean, updateBean } from '../beans/repo.js';
 import { loadBrews, sortBrewsNewest } from '../brews/repo.js';
@@ -38,11 +39,7 @@ export function renderReview(root, user, { id }) {
     const baseIds = Object.values(bean.baseBrews ?? {});
 
     root.innerHTML = `
-      <header class="topbar">
-        <button type="button" class="btn-text back">‹ 원두</button>
-        <h1>${bean.review ? '총평 수정' : '원두 총평'}</h1>
-        <span class="topbar-spacer"></span>
-      </header>
+      ${appBar({ title: bean.review ? '총평 수정' : '원두 총평', back: '원두로' })}
       <p class="recipe-bean"><span class="bean-brand">${esc(bean.brand)}</span><br><strong>${esc(bean.name)}</strong></p>
 
       <form class="review-form" novalidate>

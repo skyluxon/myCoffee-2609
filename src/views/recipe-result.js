@@ -1,6 +1,9 @@
 // 레시피 결과 표시 (계산 직후 화면과 저장된 기록 화면이 함께 쓴다)
 import { formatTime } from '../recipe/calc.js';
 import { esc } from '../lib/dom.js';
+import { icon } from '../lib/icons.js';
+
+const stat = (ic, label, value, cls = '') => `<div class="stat${cls}">${icon(ic, { size: 22 })}<span class="stat-body"><span>${label}</span><strong>${value}</strong></span></div>`;
 
 function stepRow(s, cutoffMeasured) {
   const isCutoff = s.label === '분리';
@@ -54,12 +57,12 @@ export function recipeResultHtml(r) {
     ${trustHtml(r.trust)}
     ${r.warnings?.length ? `<div class="notice warn">${r.warnings.map(esc).join('<br>')}</div>` : ''}
     <div class="stat-grid">
-      <div class="stat"><span>원두</span><strong>${r.doseG}g</strong></div>
-      <div class="stat"><span>물</span><strong>${water}</strong></div>
-      <div class="stat"><span>물 온도</span><strong>${temp}</strong></div>
-      <div class="stat"><span>분쇄</span><strong>${esc(r.grindLabel)}</strong></div>
-      ${isDrip ? `<div class="stat${r.bypassG ? '' : ' wide'}"><span>드리퍼 분리</span><strong>${cutoff}</strong></div>` : ''}
-      ${r.bypassG ? `<div class="stat${isDrip ? '' : ' wide'}"><span>추출 후 물 추가</span><strong>${r.bypassG}g</strong></div>` : ''}
+      ${stat('bean', '원두', `${r.doseG}g`)}
+      ${stat('drop', '물', water)}
+      ${stat('temp', '물 온도', temp)}
+      ${stat('grinder', '분쇄', esc(r.grindLabel))}
+      ${isDrip ? stat('timer', '드리퍼 분리', cutoff, r.bypassG ? '' : ' wide') : ''}
+      ${r.bypassG ? stat('drop', '추출 후 물 추가', `${r.bypassG}g`, isDrip ? '' : ' wide') : ''}
     </div>
 
     <h3>단계</h3>

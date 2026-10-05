@@ -1,6 +1,8 @@
 // 레시피 만들기 + 결과: 입력을 바꾸면 바로 다시 계산하고, 마음에 들면 저장한다.
 // - 이 원두·드리퍼의 기준 레시피가 있으면 거기서 시작한다.
 // - "직접 수정"으로 수치·단계를 고쳐 저장하고, 기준 레시피로 지정할 수 있다.
+import { appBar } from './appbar.js';
+import { brewerIcon, icon } from '../lib/icons.js';
 import { DRIPPERS as DRIPPER_NAMES, METHODS } from '../constants/options.js';
 import { MOKA_POTS } from '../recipe/rules.js';
 import { calculateRecipe, formatTime, recommendedPotSize, referenceDripperFor, toBrewDoc } from '../recipe/calc.js';
@@ -14,6 +16,13 @@ import { recipeResultHtml } from './recipe-result.js';
 
 const FLOWS = ['가늘게', '중간', '굵게'];
 const PATTERNS = ['원형(안→밖)', '작은 원', '센터'];
+
+/** 동그라미 아이콘 타일로 고르기 (추출 도구·드리퍼) */
+const iconTiles = (name, items) => `
+  <div class="icon-tiles" role="radiogroup">
+    ${items.map(({ value, label, ic }) => `<label class="icon-tile"><input type="radio" name="${name}" value="${esc(value)}" /><span class="icon-circle">${icon(ic, { size: 30 })}</span><span class="icon-tile-label">${esc(label)}</span></label>`).join('')}
+  </div>`;
+const DRIPPER_SHORT = { '하리오 V60 NEO(02)': 'V60 NEO', '칼리타 102': '칼리타 102', 기타: '기타' };
 
 const radios = (name, values, labelOf = (v) => v) =>
   values.map((v) => `<label class="chip"><input type="radio" name="${name}" value="${esc(v)}" /><span>${esc(labelOf(v))}</span></label>`).join('');
@@ -106,17 +115,13 @@ export function renderRecipe(root, user, { id }) {
     let computed = null; // 편집 전 계산(또는 기준) 레시피
 
     root.innerHTML = `
-      <header class="topbar">
-        <button type="button" class="btn-text back">‹ 원두</button>
-        <h1>레시피</h1>
-        <span class="topbar-spacer"></span>
-      </header>
+      ${appBar({ title: '레시피', back: '원두로' })}
 
       <section class="card">
         <p class="recipe-bean"><span class="bean-brand">${esc(bean.brand)}</span><br><strong>${esc(bean.name)}</strong><br><small class="muted">${esc(beanSummary(bean))}</small></p>
 
-        <div class="field"><span>추출 도구</span><div class="chips">${radios('method', METHODS)}</div></div>
-        <div class="field drip-only"><span>드리퍼</span><div class="chips">${radios('dripper', DRIPPER_NAMES)}</div></div>
+        <div class="field"><span>추출 도구</span>${iconTiles('method', METHODS.map((m) => ({ value: m, label: m, ic: m === '드립' ? 'cup' : brewerIcon(m) })))}</div>
+        <div class="field drip-only"><span>드리퍼</span>${iconTiles('dripper', DRIPPER_NAMES.map((d) => ({ value: d, label: DRIPPER_SHORT[d] ?? d, ic: brewerIcon('드립', d) })))}</div>
         <div class="field moka-only"><span>포트 크기</span><div class="chips">${radios('potSize', Object.keys(MOKA_POTS), (v) => `${v}컵`)}</div><small class="muted pot-hint"></small></div>
 
         <div class="row-2">

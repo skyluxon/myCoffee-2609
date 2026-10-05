@@ -1,4 +1,6 @@
 // 원두 등록 화면: 사진 → AI 추출로 폼을 채우고, 사용자가 확인·수정해 저장한다.
+import { appBar } from './appbar.js';
+import { icon } from '../lib/icons.js';
 import { COUNTRIES, PROCESSES, ROASTS, REPURCHASE, UNKNOWN_PROCESS, processLabel } from '../constants/options.js';
 import { MAX_PHOTOS, extractBean, prepareImage } from '../ai/extract-bean.js';
 import { extractionToFormValues, filledFieldCount, suggestRoastDate } from '../beans/extraction.js';
@@ -33,19 +35,15 @@ export function renderBeanForm(root, user, params = {}) {
   let saving = false;
 
   root.innerHTML = `
-    <header class="topbar">
-      <button type="button" class="btn-text back" aria-label="뒤로">‹ 뒤로</button>
-      <h1>${editId ? '원두 수정' : '원두 등록'}</h1>
-      <span class="topbar-spacer"></span>
-    </header>
+    ${appBar({ title: editId ? '원두 수정' : '원두 등록', back: '뒤로' })}
 
     <section class="card photo-card"${editId ? ' hidden' : ''}>
       <h2>사진으로 입력</h2>
       <p class="muted">봉투 라벨, 정보 카드, 쇼핑몰 상세페이지 스크린샷을 최대 ${MAX_PHOTOS}장 올리면 AI가 읽어서 아래 칸을 채워요.</p>
       <div class="photo-thumbs"></div>
       <div class="row-2 photo-buttons">
-        <label class="btn-secondary file-btn">📷 촬영<input type="file" name="camera" accept="image/*" capture="environment" multiple hidden /></label>
-        <label class="btn-secondary file-btn">🖼️ 앨범<input type="file" name="gallery" accept="image/*" multiple hidden /></label>
+        <label class="btn-secondary file-btn">${icon('camera', { size: 20 })} 촬영<input type="file" name="camera" accept="image/*" capture="environment" multiple hidden /></label>
+        <label class="btn-secondary file-btn">${icon('image', { size: 20 })} 앨범<input type="file" name="gallery" accept="image/*" multiple hidden /></label>
       </div>
       <button type="button" class="btn-primary extract" disabled>사진에서 정보 읽기</button>
       <p class="extract-status" role="status" aria-live="polite"></p>
