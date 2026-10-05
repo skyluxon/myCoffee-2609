@@ -84,7 +84,7 @@ describe('로스팅일 연도 제안', () => {
 
 describe('폼 값 변환', () => {
   it('테스트 1(미드센추리 전체) → 저장하면 에티오피아·내추럴 블렌드', () => {
-    const values = { ...extractionToFormValues(normalizeExtraction(full).data), purchaseDate: '2026-10-02', shop: '', country: '', region: '' };
+    const values = { ...extractionToFormValues(normalizeExtraction(full).data), purchaseDate: '2026-10-02', shop: '', country: '', region: '', price: '24000' };
     expect(validateBean(values)).toEqual({ errors: [], warnings: [] });
     const doc = buildBeanDoc(values);
     expect(doc.origin).toEqual({ country: '에티오피아', region: null });
@@ -95,7 +95,7 @@ describe('폼 값 변환', () => {
   });
 
   it('테스트 2(앞면만) → 대표 가공방식은 미상, 로스팅은 사용자가 골라야 저장된다', () => {
-    const values = { ...extractionToFormValues(normalizeExtraction(front).data), purchaseDate: '2026-10-02', shop: '', country: '', region: '' };
+    const values = { ...extractionToFormValues(normalizeExtraction(front).data), purchaseDate: '2026-10-02', shop: '', country: '', region: '', price: '24000' };
     expect(values.roast).toBe('');
     expect(values.blend).toEqual([]);
     expect(values.process).toBe('미상');
@@ -113,7 +113,7 @@ describe('폼 값 변환', () => {
         { country: '에티오피아', region: null, grade: null, process: null, processRaw: null, ratio: 20 },
       ],
     }).data;
-    const values = { ...extractionToFormValues(x), purchaseDate: '2026-10-03', shop: '', country: '', region: '' };
+    const values = { ...extractionToFormValues(x), purchaseDate: '2026-10-03', shop: '', country: '', region: '', price: '13000', weightG: '200' };
     expect(values.blend.map((b) => b.process)).toEqual(['미상', '미상', '미상']);
     expect(validateBean(values).errors).toEqual([]);
     const doc = buildBeanDoc(values);

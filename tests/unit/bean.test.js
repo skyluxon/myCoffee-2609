@@ -36,7 +36,7 @@ const midCentury = {
   description: '잘 익은 과일들이 연상되는 새콤달콤한 플레이버',
   blend: midCenturyBlend,
   weightG: '500',
-  price: '',
+  price: '24000',
   shop: '',
   purchaseDate: '2026-10-02',
 };
@@ -163,9 +163,14 @@ describe('검증', () => {
     expect(validateBean(singleOrigin)).toEqual({ errors: [], warnings: [] });
   });
 
-  it('필수값이 없으면 오류', () => {
-    const { errors } = validateBean({ ...singleOrigin, brand: ' ', name: '', country: '', process: '', roast: '', purchaseDate: '' });
-    expect(errors.map((e) => e.field)).toEqual(['brand', 'name', 'country', 'process', 'roast', 'purchaseDate']);
+  it('필수값이 없으면 오류 (중량·가격 포함)', () => {
+    const { errors } = validateBean({ ...singleOrigin, brand: ' ', name: '', country: '', process: '', roast: '', purchaseDate: '', weightG: '', price: ' ' });
+    expect(errors.map((e) => e.field)).toEqual(['brand', 'name', 'country', 'process', 'roast', 'purchaseDate', 'weightG', 'price']);
+    expect(errors.find((e) => e.field === 'price').message).toBe('가격을 입력해 주세요.');
+  });
+
+  it('가격 0원(선물 등)은 허용', () => {
+    expect(validateBean({ ...singleOrigin, price: '0' }).errors).toEqual([]);
   });
 
   it('싱글 오리진에서 원산지로 "블렌드"는 고를 수 없다', () => {
@@ -224,7 +229,7 @@ describe('저장용 문서 만들기', () => {
       roastDate: null,
       cupNotes: ['Apricot', 'Raspberry', 'Grape', 'Clean'],
       weightG: 500,
-      price: null,
+      price: 24000,
       shop: null,
       status: 'active',
       reviewPromptShown: false,

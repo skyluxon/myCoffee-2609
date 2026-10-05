@@ -169,12 +169,12 @@ export function renderBeanForm(root, user, params = {}) {
         </label>
         <div class="row-2">
           <label class="field" data-field="weightG">
-            <span>중량 (g)</span>
+            <span>중량 (g) <em>*</em></span>
             <input name="weightG" type="number" inputmode="numeric" min="1" step="any" />
             <small class="error"></small>
           </label>
           <label class="field" data-field="price">
-            <span>가격 (원)</span>
+            <span>가격 (원) <em>*</em></span>
             <input name="price" type="number" inputmode="numeric" min="0" step="any" />
             <small class="error"></small>
           </label>

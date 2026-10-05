@@ -154,10 +154,13 @@ export function validateBean(values) {
   if (clean(values.roastDate) && !parseDateInput(values.roastDate)) err('roastDate', '로스팅일 형식이 올바르지 않아요.');
   if (!parseDateInput(values.purchaseDate)) err('purchaseDate', '구매일을 입력해 주세요.');
 
+  // 중량·가격은 통계(원산지별 중량·지출액)에 쓰여서 필수다. (2026-10-05 사용자 결정)
   const weight = toNumber(values.weightG);
-  if (clean(values.weightG) && (weight == null || weight <= 0)) err('weightG', '중량은 0보다 큰 숫자로 입력해 주세요.');
+  if (!clean(values.weightG)) err('weightG', '중량을 입력해 주세요.');
+  else if (weight == null || weight <= 0) err('weightG', '중량은 0보다 큰 숫자로 입력해 주세요.');
   const price = toNumber(values.price);
-  if (clean(values.price) && (price == null || price < 0)) err('price', '가격은 0 이상의 숫자로 입력해 주세요.');
+  if (!clean(values.price)) err('price', '가격을 입력해 주세요.');
+  else if (price == null || price < 0) err('price', '가격은 0 이상의 숫자로 입력해 주세요.');
 
   return { errors, warnings };
 }
