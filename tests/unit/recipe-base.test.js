@@ -99,6 +99,34 @@ describe('기준 레시피', () => {
   });
 });
 
+describe('사용자 확인 레시피: 노 서프라이즈 × 칼리타 102 (2026-10-05, CLAUDE.md 기준 레시피 2)', () => {
+  const kalita = '칼리타 102';
+  const kInput = (o = {}) => input({ dripper: kalita, ...o });
+  // 16g/180g, 90℃, 230클릭, 뜸 35g 40초 → 0:40 110g → 1:10 180g, 분리 2:10 (추출 후 물 20g은 아직 입력 칸 없음)
+  const confirmed = applyEdits(calculateRecipe(kInput()), {
+    doseG: 16, waterG: 180, tempC: 90, grindClicks: 230, cutoffSec: 130,
+    steps: [
+      { label: '뜸', waterG: 35, atSec: 0 },
+      { label: '1차', waterG: 110, atSec: 40, pattern: '작은 원' },
+      { label: '2차', waterG: 180, atSec: 70 },
+    ],
+  });
+  const baseBrew = { id: 'k1', beanId: 'ns', createdAt: new Date(2026, 9, 5), ...toBrewDoc(confirmed, noSurprise) };
+
+  it('구조 문제는 없고, 진한 비율(1:11.25)은 참고로만', () => {
+    expect(confirmed.issues).toEqual([]);
+    expect(confirmed.notes).toEqual([expect.stringContaining('1:11.25')]);
+    expect(confirmed.grindLabel).toBe('230클릭 (3바퀴 + 50)');
+  });
+
+  it('기준 레시피로 불러오면 저장한 값 그대로', () => {
+    const r = recipeFromBase(baseBrew, kInput());
+    expect(r.trust.status).toBe('base');
+    expect(r).toMatchObject({ doseG: 16, waterG: 180, tempC: 90, grindClicks: 230, cutoffSec: 130 });
+    expect(r.steps.map((s) => [s.label, s.waterG, s.atSec])).toEqual([['뜸', 35, 0], ['1차', 110, 40], ['2차', 180, 70], ['분리', 180, 130]]);
+  });
+});
+
 describe('시간 입력', () => {
   it('m:ss 또는 초', () => {
     expect(parseTime('2:15')).toBe(135);

@@ -105,7 +105,7 @@ export const DRIPPERS = {
   '칼리타 102': {
     status: 'draft',
     referenceBean: '노 서프라이즈',
-    source: '2026-10-03 Claude 대화에서 제안받은 초안 (노 서프라이즈). 첫 시음에서 물이 빨리 빠지고 쓴맛이 나서 수정 검토 중',
+    source: '2026-10-03 Claude 대화에서 노 서프라이즈용으로 제안받은 초안. 첫 시음에서 물이 빨리 빠지고 써서 노 서프라이즈는 다른 레시피(16g/180g+물 20g, 90℃, 230클릭, 2:10)로 확인됐고, 이 틀은 다른 원두용 출발점으로만 남김',
     baseClicks: 230,
     cutoffSec: 170, // 약 2:50 — 출발점, 사용자 측정 전
     cutoffMeasured: false,
