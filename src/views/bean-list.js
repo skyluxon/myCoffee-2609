@@ -36,9 +36,14 @@ export function renderBeanList(root, user) {
     <header class="topbar">
       <h1>☕ myCoffee</h1>
       <span class="topbar-actions">
-        <a class="btn-text" href="#/stats">통계</a>
-        <a class="btn-text" href="#/brews">기록</a>
-        <button id="logout" class="btn-text">로그아웃</button>
+        <button type="button" class="btn-add new-bean">+ 원두 등록</button>
+        <span class="menu-wrap">
+          <button type="button" class="btn-icon menu-toggle" aria-label="메뉴" aria-haspopup="true" aria-expanded="false">⋮</button>
+          <span class="menu-pop" hidden>
+            <span class="menu-user"></span>
+            <button type="button" id="logout" class="menu-item">로그아웃</button>
+          </span>
+        </span>
       </span>
     </header>
     <div class="segmented tabs" role="tablist" aria-label="원두 상태">
@@ -46,12 +51,18 @@ export function renderBeanList(root, user) {
       <label><input type="radio" name="tab" value="finished" /><span>다 마심</span></label>
     </div>
     <section class="bean-list-wrap"><p class="muted center">불러오는 중…</p></section>
-    <div class="sticky-actions">
-      <button class="btn-primary new-bean">+ 원두 등록</button>
-    </div>
   `;
   const $ = (s) => root.querySelector(s);
   $('#logout').addEventListener('click', () => signOut());
+  // ⋮ 메뉴: 거의 안 쓰는 로그아웃은 여기에 (실수로 누르지 않게)
+  $('.menu-user').textContent = user.email ?? user.displayName ?? '';
+  const toggleMenu = (open) => {
+    $('.menu-pop').hidden = !open;
+    $('.menu-toggle').setAttribute('aria-expanded', String(open));
+  };
+  $('.menu-toggle').addEventListener('click', (e) => { e.stopPropagation(); toggleMenu($('.menu-pop').hidden); });
+  const closeMenu = (e) => { if (!e.target.closest('.menu-wrap')) toggleMenu(false); };
+  document.addEventListener('click', closeMenu);
   $('.new-bean').addEventListener('click', () => navigate('/beans/new'));
   root.querySelector(`input[name="tab"][value="${lastTab}"]`).checked = true;
 
@@ -85,5 +96,8 @@ export function renderBeanList(root, user) {
       if (alive) $('.bean-list-wrap').innerHTML = '<p class="err center">목록을 불러오지 못했어요. 잠시 후 다시 열어 주세요.</p>';
     });
 
-  return () => { alive = false; };
+  return () => {
+    alive = false;
+    document.removeEventListener('click', closeMenu);
+  };
 }

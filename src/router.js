@@ -1,6 +1,12 @@
 // 해시 기반 라우터. (Hosting 설정 없이 새로고침·뒤로가기가 동작)
 const routes = [];
 let current = null;
+const routeListeners = [];
+
+/** 화면이 바뀔 때마다 fn(path) 호출. 로그아웃으로 라우터가 멈추면 fn(null) */
+export function onRouteChange(fn) {
+  routeListeners.push(fn);
+}
 // 앱 안에서 몇 번째 화면인지 history.state.depth에 적어 둔다. (0 = 처음 연 화면)
 // 뒤로 갈 앱 화면이 있는지 알아야 back()이 앱 밖으로 나가지 않는다.
 let lastDepth = -1;
@@ -43,6 +49,7 @@ export function resolve() {
       current?.cleanup?.();
       current = { cleanup: r.render(params) };
       window.scrollTo(0, 0);
+      routeListeners.forEach((fn) => fn(path));
       return;
     }
   }
@@ -59,4 +66,5 @@ export function stopRouter() {
   window.removeEventListener('hashchange', resolve);
   current?.cleanup?.();
   current = null;
+  routeListeners.forEach((fn) => fn(null));
 }

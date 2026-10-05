@@ -3,7 +3,8 @@ import './firebase.js'; // App Check를 가장 먼저 초기화
 import { watchUser } from './auth.js';
 import { clearBeanCache } from './beans/repo.js';
 import { clearBrewCache } from './brews/repo.js';
-import { route, startRouter, stopRouter } from './router.js';
+import { onRouteChange, route, startRouter, stopRouter } from './router.js';
+import { updateTabbar } from './views/tabbar.js';
 import { renderLogin } from './views/login.js';
 import { renderBeanList } from './views/bean-list.js';
 import { renderBeanDetail } from './views/bean-detail.js';
@@ -26,6 +27,8 @@ route('/beans/:id/review', (p) => renderReview(root, user, p));
 route('/brews', () => renderBrewList(root, user));
 route('/stats', () => renderStats(root, user));
 route('/brews/:id', (p) => renderBrewDetail(root, user, p));
+
+onRouteChange(updateTabbar);
 
 watchUser((u) => {
   if (u) {

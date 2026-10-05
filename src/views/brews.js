@@ -45,14 +45,10 @@ export function brewRow(brew, beanName, isBase = false) {
 export function renderBrewList(root, user) {
   root.innerHTML = `
     <header class="topbar">
-      <button type="button" class="btn-text back">‹ 원두</button>
       <h1>기록</h1>
-      <span class="topbar-spacer"></span>
     </header>
     <section class="brew-list-wrap"><p class="muted center">불러오는 중…</p></section>
   `;
-  root.querySelector('.back').addEventListener('click', () => back('/'));
-
   let alive = true;
   Promise.all([loadBrews(user.uid), loadBeans(user.uid)])
     .then(([brews, beans]) => {

@@ -9,7 +9,6 @@ import {
   summary, tasteCompare, topWithOthers,
 } from '../stats/stats.js';
 import { esc } from '../lib/dom.js';
-import { back } from '../router.js';
 
 // 화면을 다시 열어도 마지막 선택을 유지
 const ui = { period: 'year', tab: 'buy', originMetric: 'count', place: 'brand', ratingBy: 'origin', roast: null, process: null };
@@ -230,15 +229,12 @@ export function renderStats(root, user) {
     const beans = filterByPeriod(allBeans, ui.period);
     root.innerHTML = `
       <header class="topbar">
-        <button type="button" class="btn-text back">‹ 원두</button>
         <h1>통계</h1>
-        <span class="topbar-spacer"></span>
       </header>
       ${seg('tab', [{ value: 'buy', label: '구매' }, { value: 'taste', label: '취향' }], ui.tab)}
       ${seg('period', PERIODS, ui.period)}
       ${beans.length ? (ui.tab === 'buy' ? buyTab(beans) : tasteTab(beans)) : '<div class="card empty"><p class="muted">이 기간에 구매한 원두가 없어요.</p></div>'}
     `;
-    root.querySelector('.back').addEventListener('click', () => back('/'));
   }
 
   // 화면 안의 선택은 위임으로 처리 (다시 그려도 리스너 유지)

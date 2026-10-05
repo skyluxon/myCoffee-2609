@@ -454,3 +454,36 @@ a.btn-text { display: inline-flex; align-items: center; min-height: var(--tap); 
 .rp-legend b { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }
 .sdot-legend { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #8a5a3c; margin-right: 4px; vertical-align: -1px; }
 .sdot-legend.hollow { background: var(--surface); border: 1.5px solid #7a6a5c; box-sizing: border-box; }
+
+/* 하단 탭 바 */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  max-width: 480px; margin: 0 auto;
+  background: rgb(255 255 255 / 0.96);
+  border-top: 1px solid #ece4db;
+  padding-bottom: env(safe-area-inset-bottom);
+  backdrop-filter: blur(8px);
+}
+.tabbar .tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 56px; color: var(--muted); text-decoration: none; font-size: 0.75rem;
+}
+.tabbar .tab.on { color: var(--accent); font-weight: 600; }
+.tabbar .tab:active { background: #f6f0ea; }
+body.has-tabbar #app { padding-bottom: calc(56px + 16px + env(safe-area-inset-bottom)); }
+body.has-tabbar .toast { bottom: calc(56px + 16px + env(safe-area-inset-bottom)); }
+
+/* 원두 화면 상단: 등록 버튼 + ⋮ 메뉴 */
+.topbar-actions { gap: 4px; }
+.btn-add { width: auto; min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 0.9rem; font-weight: 600; }
+.menu-wrap { position: relative; }
+.btn-icon { width: var(--tap); padding: 0; background: transparent; color: var(--muted); font-size: 1.3rem; }
+.menu-pop {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 6; min-width: 200px;
+  background: var(--surface); border-radius: 10px; padding: 6px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.14);
+  display: flex; flex-direction: column;
+}
+.menu-user { font-size: 0.8rem; color: var(--muted); padding: 8px 10px 6px; overflow-wrap: anywhere; }
+.menu-item { background: transparent; color: var(--err); text-align: left; padding: 0 10px; border-radius: 8px; }
+.menu-item:active { background: #fdecec; }
