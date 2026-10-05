@@ -10,6 +10,7 @@ import { renderBeanDetail } from './views/bean-detail.js';
 import { renderBeanForm } from './views/bean-form.js';
 import { renderRecipe } from './views/recipe.js';
 import { renderReview } from './views/review.js';
+import { renderStats } from './views/stats.js';
 import { renderBrewDetail, renderBrewList } from './views/brews.js';
 
 const root = document.querySelector('#app');
@@ -23,6 +24,7 @@ route('/beans/:id/edit', (p) => renderBeanForm(root, user, p));
 route('/beans/:id/recipe', (p) => renderRecipe(root, user, p));
 route('/beans/:id/review', (p) => renderReview(root, user, p));
 route('/brews', () => renderBrewList(root, user));
+route('/stats', () => renderStats(root, user));
 route('/brews/:id', (p) => renderBrewDetail(root, user, p));
 
 watchUser((u) => {

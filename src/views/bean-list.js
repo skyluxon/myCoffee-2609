@@ -36,6 +36,7 @@ export function renderBeanList(root, user) {
     <header class="topbar">
       <h1>☕ myCoffee</h1>
       <span class="topbar-actions">
+        <a class="btn-text" href="#/stats">통계</a>
         <a class="btn-text" href="#/brews">기록</a>
         <button id="logout" class="btn-text">로그아웃</button>
       </span>
