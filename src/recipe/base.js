@@ -45,6 +45,7 @@ export function recipeFromBase(baseBrew, input) {
       waterG: baseBrew.waterG,
       iceG: baseBrew.iceG ?? null,
       totalWaterG: baseBrew.waterG + (baseBrew.iceG ?? 0),
+      bypassG: baseBrew.bypassG ?? null,
       tempC: baseBrew.tempC,
       grindClicks: baseBrew.grindClicks,
       cutoffSec: baseBrew.cutoffSec ?? null,
@@ -73,6 +74,7 @@ export function recipeFromBase(baseBrew, input) {
       waterG,
       iceG,
       totalWaterG: waterG + (iceG ?? 0),
+      bypassG: baseBrew.bypassG != null ? Math.round(baseBrew.bypassG * k) : null,
       tempC: baseBrew.tempC,
       grindClicks: baseBrew.grindClicks,
       cutoffSec,
@@ -101,10 +103,11 @@ export function recipeFromBase(baseBrew, input) {
       grindClicks: rule.grindClicks + dGrind,
       cutoffSec,
       steps: withCutoffStep(rule.steps, cutoffSec, rule.waterG),
+      bypassG: null, // 핫/아이스가 다르면 기준 레시피의 물 추가는 옮기지 않는다
       trust: {
         status: 'baseAdapted',
         label: TRUST_LABEL.baseAdapted,
-        source: `기준 레시피(${baseDesc}, ${savedOn})의 조정분 — 분쇄 ${signed(dGrind, '클릭')} · 온도 ${signed(dTemp, '℃')} · 분리 ${signed(dCut, '초')} — 만 반영하고, 양과 단계는 규칙으로 계산했어요.`,
+        source: `기준 레시피(${baseDesc}, ${savedOn})의 조정분 — 분쇄 ${signed(dGrind, '클릭')} · 온도 ${signed(dTemp, '℃')} · 분리 ${signed(dCut, '초')} — 만 반영하고, 양과 단계는 규칙으로 계산했어요.${baseBrew.bypassG ? ` 기준 레시피의 추출 후 물 추가(${baseBrew.bypassG}g)는 핫/아이스가 달라 넣지 않았어요.` : ''}`,
         forThisBean: true,
       },
       basis: [
@@ -127,12 +130,13 @@ export function recipeFromBase(baseBrew, input) {
 /**
  * 직접 수정한 값을 레시피에 반영한다.
  * @param {object} recipe 계산(또는 기준) 레시피
- * @param {{ doseG, waterG, iceG, tempC, grindClicks, cutoffSec, steps }} edits steps는 붓기 단계만 (분리는 cutoffSec로)
+ * @param {{ doseG, waterG, iceG, bypassG, tempC, grindClicks, cutoffSec, steps }} edits steps는 붓기 단계만 (분리는 cutoffSec로), bypassG는 추출 후 더하는 물(비우면 없음)
  */
 export function applyEdits(recipe, edits) {
   const doseG = Number(edits.doseG);
   const waterG = Number(edits.waterG);
   const iceG = recipe.iced ? Number(edits.iceG) || 0 : null;
+  const bypassG = edits.bypassG == null || edits.bypassG === '' || Number(edits.bypassG) === 0 ? null : Number(edits.bypassG);
   const cutoffSec = edits.cutoffSec == null || edits.cutoffSec === '' ? null : Number(edits.cutoffSec);
   const pours = edits.steps.map((s) => ({
     label: String(s.label ?? '').trim() || '붓기',
@@ -147,6 +151,7 @@ export function applyEdits(recipe, edits) {
     waterG,
     iceG,
     totalWaterG: waterG + (iceG ?? 0),
+    bypassG,
     tempC: Number(edits.tempC),
     grindClicks: Number(edits.grindClicks),
     cutoffSec,
@@ -169,6 +174,7 @@ export function applyEdits(recipe, edits) {
     if (!Number.isFinite(v) || v <= 0) r.issues.unshift(`${k} 값을 숫자로 입력해 주세요.`);
   }
   if (pours.some((s) => !Number.isFinite(s.waterG) || !Number.isFinite(s.atSec))) r.issues.unshift('단계의 시작 시각과 물량을 확인해 주세요.');
+  if (bypassG != null && !(Number.isFinite(bypassG) && bypassG > 0)) r.issues.unshift('추출 후 물 추가는 0보다 큰 숫자로 입력해 주세요.');
   return r;
 }
 

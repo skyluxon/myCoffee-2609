@@ -171,7 +171,7 @@ describe('저장용 문서', () => {
     const r = calculateRecipe({ method: '드립', dripper: neo, servings: 1, roast: '미디엄', today });
     const doc = toBrewDoc(r, { id: 'bean1', brand: 'Identity Coffee Lab', origin: { country: '에티오피아' } });
     expect(Object.keys(doc).sort()).toEqual([
-      'beanId', 'brand', 'cutoffBeverageG', 'cutoffSec', 'doseG', 'dripper', 'edited', 'fromBrewId', 'grindClicks', 'iceG', 'iced',
+      'beanId', 'brand', 'bypassG', 'cutoffBeverageG', 'cutoffSec', 'doseG', 'dripper', 'edited', 'fromBrewId', 'grindClicks', 'iceG', 'iced',
       'method', 'origin', 'potSize', 'servings', 'steps', 'tempC', 'waterG',
     ]);
     expect(doc).toMatchObject({ beanId: 'bean1', origin: '에티오피아', dripper: neo, potSize: null, cutoffSec: 135 });

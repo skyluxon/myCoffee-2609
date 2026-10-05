@@ -37,7 +37,7 @@ function trustHtml(trust) {
 
 /**
  * @param {object} r calculateRecipe 결과, 또는 저장된 brew에 표시용 값을 붙인 것
- *   { method, dripper, potSize, servings, iced, doseG, waterG, iceG, tempC, tempRange?, grindLabel,
+ *   { method, dripper, potSize, servings, iced, doseG, waterG, iceG, bypassG?, tempC, tempRange?, grindLabel,
  *     cutoffSec, cutoffMeasured, steps, warnings?, tips?, adjustments?, trust?, basis?, issues? }
  */
 export function recipeResultHtml(r) {
@@ -58,13 +58,15 @@ export function recipeResultHtml(r) {
       <div class="stat"><span>물</span><strong>${water}</strong></div>
       <div class="stat"><span>물 온도</span><strong>${temp}</strong></div>
       <div class="stat"><span>분쇄</span><strong>${esc(r.grindLabel)}</strong></div>
-      ${isDrip ? `<div class="stat wide"><span>드리퍼 분리</span><strong>${cutoff}</strong></div>` : ''}
+      ${isDrip ? `<div class="stat${r.bypassG ? '' : ' wide'}"><span>드리퍼 분리</span><strong>${cutoff}</strong></div>` : ''}
+      ${r.bypassG ? `<div class="stat${isDrip ? '' : ' wide'}"><span>추출 후 물 추가</span><strong>${r.bypassG}g</strong></div>` : ''}
     </div>
 
     <h3>단계</h3>
     <table class="steps-table">
       <thead><tr><th>시작</th><th>단계</th><th>${isDrip ? '누적' : '물'}</th></tr></thead>
-      <tbody>${r.steps.map((s) => stepRow(s, r.cutoffMeasured)).join('')}</tbody>
+      <tbody>${r.steps.map((s) => stepRow(s, r.cutoffMeasured)).join('')}${r.bypassG ? `
+        <tr class="bypass-row"><td class="num">${isDrip ? '분리 후' : '마지막'}</td><td><strong>물 추가</strong><br><small class="muted">뜨거운 물을 추출액에 섞기</small></td><td class="num">+${r.bypassG}g</td></tr>` : ''}</tbody>
     </table>
 
     ${r.adjustments?.length ? `

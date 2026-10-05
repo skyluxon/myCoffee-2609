@@ -45,6 +45,7 @@ function editFormHtml(r) {
       <div class="row-2">
         ${r.iceG != null ? `<label class="field"><span>얼음 (g)</span><input name="e-ice" type="number" inputmode="numeric" value="${r.iceG}" /></label>` : ''}
         <label class="field"><span>물 온도 (℃)</span><input name="e-temp" type="number" inputmode="numeric" value="${r.tempC}" /></label>
+        <label class="field"><span>추출 후 물 추가 (g)</span><input name="e-bypass" type="number" inputmode="numeric" placeholder="없으면 비움" value="${r.bypassG ?? ''}" /></label>
       </div>
       <div class="field">
         <span>분쇄 (클릭)</span>
@@ -166,6 +167,7 @@ export function renderRecipe(root, user, { id }) {
         doseG: num('e-dose'),
         waterG: num('e-water'),
         iceG: num('e-ice'),
+        bypassG: num('e-bypass'),
         tempC: num('e-temp'),
         grindClicks: num('e-grind'),
         cutoffSec: computed.method === '드립' ? parseTime(num('e-cutoff')) : null,

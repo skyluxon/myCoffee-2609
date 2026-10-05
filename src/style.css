@@ -360,3 +360,4 @@ a.btn-text { display: inline-flex; align-items: center; min-height: var(--tap); 
 .edit-steps .e-remove { width: 32px; min-height: 40px; padding: 0; color: var(--err); }
 .e-add { margin: 8px 0 12px; }
 .notice.ok-note { background: #eaf4ea; color: #1f5f22; }
+.bypass-row td { background: #eef6fb; }

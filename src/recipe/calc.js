@@ -197,6 +197,7 @@ export function calculateRecipe(input) {
     grindLabel: formatClicks(body.grindClicks),
     ...body,
     trust: resolveTrust(body.trust, input.bean),
+    bypassG: null, // 추출 후 더하는 뜨거운 물 (계산값에는 없음, 직접 수정·기준 레시피에서만)
     basis: [body.basis[0], tempBasis, ...body.basis.slice(1)],
     tips: [...body.tips, '분쇄할 때 상단 조절부를 잡지 마세요. 다이얼이 돌아가 분쇄도가 바뀌어요.'],
   };
@@ -218,8 +219,10 @@ export function checkRanges(r) {
   const issues = [];
   const total = r.waterG + (r.iceG ?? 0);
   if (r.method === '드립') {
-    const ratio = total / r.doseG;
-    if (ratio < DRIP_RATIO.min - 0.01 || ratio > DRIP_RATIO.max + 0.01) issues.push(`원두:물 비율 1:${ratio.toFixed(2)}이 드립 범위(1:${DRIP_RATIO.min}~1:${DRIP_RATIO.max})를 벗어나요.`);
+    // 추출 후 물 추가가 있으면 마시는 커피의 최종 농도로 본다
+    const ratio = (total + (r.bypassG ?? 0)) / r.doseG;
+    const label = r.bypassG ? `원두:물 비율(추출 1:${(total / r.doseG).toFixed(2)}, 물 추가 포함 최종 1:${ratio.toFixed(2)})` : `원두:물 비율 1:${ratio.toFixed(2)}`;
+    if (ratio < DRIP_RATIO.min - 0.01 || ratio > DRIP_RATIO.max + 0.01) issues.push(`${label}이 드립 범위(1:${DRIP_RATIO.min}~1:${DRIP_RATIO.max})를 벗어나요.`);
   }
   if (r.method === '프렌치프레스') {
     const ratio = r.waterG / r.doseG;
@@ -304,6 +307,7 @@ export function toBrewDoc(recipe, bean) {
     grindClicks: recipe.grindClicks,
     cutoffSec: recipe.cutoffSec,
     cutoffBeverageG: null,
+    bypassG: recipe.bypassG ?? null, // 추출 후 더한 뜨거운 물(g)
     edited: !!recipe.edited, // 계산값을 직접 고쳐 저장했는지
     fromBrewId: recipe.fromBrewId ?? null, // 어떤 저장 레시피에서 출발했는지
     steps: recipe.steps.map(({ label, waterG, atSec, flow, pattern }) => ({ label, waterG, atSec, flow, pattern })),
