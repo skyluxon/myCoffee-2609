@@ -4,7 +4,8 @@ const PATHS = {
   drop: '<path d="M12 3.5c3.5 4.5 6 7.6 6 10.7a6 6 0 0 1-12 0c0-3.1 2.5-6.2 6-10.7Z"/>',
   temp: '<path d="M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0Z"/><path d="M12 9v7"/>',
   timer: '<circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V9.5M10 3h4M18 7l1.5-1.5"/>',
-  grinder: '<path d="M8 8h8l-1 12H9L8 8Z"/><path d="M7 8h10M12 8V5M12 5h5"/><circle cx="17.5" cy="5" r="1"/>',
+  // 칼리타 핸드밀: 원통형 나무 몸통 + 금속 깔때기 + 축에서 뻗은 손잡이 팔 + 나무 손잡이
+  grinder: '<rect x="7" y="13" width="10" height="8.5" rx="1.4"/><path d="M7 15.2h10M7 19.3h10"/><path d="M5.6 9.2h12.8l-2.2 3.8H7.8L5.6 9.2Z"/><path d="M12 9.2V6.6"/><path d="M12 6.6l6.2-2"/><rect x="17.4" y="1.4" width="2.4" height="3.6" rx="1.2"/><circle cx="12" cy="6.6" r=".7"/>',
   v60: '<path d="M4 7h16l-6.5 9h-3L4 7Z"/><path d="M8 7l4 9M16 7l-4 9"/><path d="M7 16h10v2H7z"/><path d="M20 9.5h1.5a1.5 1.5 0 0 1 0 3h-3"/>',
   kalita: '<path d="M5 7h14l-3 9H8L5 7Z"/><path d="M6 16h12v2H6z"/><path d="M10 18v1.5M12 18v1.5M14 18v1.5"/><path d="M19 9h1.5a1.5 1.5 0 0 1 0 3H18"/>',
   moka: '<path d="M8 4h8l-1 6H9L8 4Z"/><path d="M9 10h6l2 9H7l2-9Z"/><path d="M8 4l-1.5-1M16 6.5h2.5v3l-2 1.5"/>',
