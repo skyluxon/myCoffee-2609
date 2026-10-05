@@ -22,6 +22,7 @@ route('/', () => renderBeanList(root, user));
 route('/beans/new', () => renderBeanForm(root, user)); // '/beans/:id'보다 먼저
 route('/beans/:id', (p) => renderBeanDetail(root, user, p));
 route('/beans/:id/edit', (p) => renderBeanForm(root, user, p));
+route('/beans/:id/repurchase', (p) => renderBeanForm(root, user, { repurchaseFrom: p.id }));
 route('/beans/:id/recipe', (p) => renderRecipe(root, user, p));
 route('/beans/:id/review', (p) => renderReview(root, user, p));
 route('/brews', () => renderBrewList(root, user));

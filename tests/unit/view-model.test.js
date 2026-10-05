@@ -9,6 +9,10 @@ import {
   pricePer100g,
   sortByRecentPurchase,
   splitByStatus,
+  drinkPeriod,
+  formatShortDate,
+  repurchaseCandidates,
+  repurchaseFormValues,
 } from '../../src/beans/view-model.js';
 import { buildBeanDoc, validateBean } from '../../src/beans/bean.js';
 
@@ -133,5 +137,38 @@ describe('수정 화면: 저장값 → 폼 값 → 다시 저장', () => {
   it('수정 저장 시 상태·총평은 덮어쓰지 않는다', () => {
     const fields = editableFields(buildBeanDoc(beanToFormValues(kenya)));
     for (const k of ['status', 'review', 'reviewPromptShown', 'createdAt']) expect(fields).not.toHaveProperty(k);
+  });
+});
+
+describe('다 마심 · 다시 구매', () => {
+  const today = new Date(2026, 9, 20);
+  const fin = (id, name, purchase, repurchase, extra = {}) => ({ id, brand: 'B', name, status: 'finished', purchaseDate: d(purchase), review: repurchase ? { repurchase, rating: 4 } : null, ...extra });
+
+  it('마신 기간: 다 마신 날이 있으면 기간, 없으면 구매일', () => {
+    expect(drinkPeriod({ purchaseDate: d('2026-10-01'), finishedAt: d('2026-10-20') }, today)).toBe('10.01 ~ 10.20');
+    expect(drinkPeriod({ purchaseDate: d('2026-10-01'), finishedAt: null }, today)).toBe('10.01 구매');
+    expect(formatShortDate(d('2025-12-20'), today)).toBe('25.12.20');
+  });
+
+  it('다시 살래요 원두: 같은 원두는 최근 것 하나, 마시는 중인 같은 원두는 제외', () => {
+    const beans = [
+      fin('a1', '노 서프라이즈', '2026-08-01', 'yes'),
+      fin('a2', '노 서프라이즈', '2026-10-01', 'yes'),
+      fin('b', 'Kenya', '2026-07-01', 'maybe'),
+      fin('c', 'Mid-century', '2026-09-01', 'yes'),
+      fin('e', '코스타리카', '2026-06-01', 'yes'),
+      { id: 'e2', brand: 'B', name: '코스타리카', status: 'active', purchaseDate: d('2026-10-15') },
+    ];
+    expect(repurchaseCandidates(beans).map((b) => b.id)).toEqual(['a2', 'c']);
+  });
+
+  it('다시 구매 폼: 지난 정보 그대로, 구매일은 오늘, 로스팅일은 비움', () => {
+    const v = repurchaseFormValues({ ...noSurprise, price: 13000 }, today);
+    expect(v).toMatchObject({ brand: '커피리브레', name: '노 서프라이즈', purchaseDate: '2026-10-20', roastDate: '', price: 13000, isBlend: true });
+    expect(v.blend).toHaveLength(3);
+  });
+
+  it('수정 저장 시 다 마신 날은 덮어쓰지 않는다', () => {
+    expect(editableFields({ finishedAt: d('2026-10-20'), brand: 'x' })).toEqual({ brand: 'x' });
   });
 });

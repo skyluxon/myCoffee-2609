@@ -6,7 +6,7 @@ import { deleteBean, getBean, updateBean } from '../beans/repo.js';
 import { radarSvg } from './radar.js';
 import { loadBrews, sortBrewsNewest } from '../brews/repo.js';
 import { brewRow, isBaseBrew } from './brews.js';
-import { daysSinceRoast, formatDate, formatPrice, pricePer100g } from '../beans/view-model.js';
+import { daysSinceRoast, formatDate, formatPrice, formatShortDate, pricePer100g } from '../beans/view-model.js';
 import { esc, toast } from '../lib/dom.js';
 import { back, navigate } from '../router.js';
 
@@ -97,7 +97,7 @@ export function renderBeanDetail(root, user, { id }) {
         <span class="bean-brand">${esc(bean.brand)}</span>
         <h1 class="detail-name">${esc(bean.name)}</h1>
         <div class="tags">
-          <span class="tag">${bean.status === 'finished' ? '다 마심' : '마시는 중'}</span>
+          <span class="tag">${bean.status === 'finished' ? `다 마심${bean.finishedAt ? ` · ${formatShortDate(bean.finishedAt)}` : ''}` : '마시는 중'}</span>
           ${isBlend ? '<span class="tag">블렌드</span>' : ''}
           ${rep ? `<span class="tag">${rep.emoji} ${esc(rep.label)}</span>` : ''}
         </div>
@@ -161,7 +161,7 @@ export function renderBeanDetail(root, user, { id }) {
     root.querySelector('.finish')?.addEventListener('click', async (e) => {
       e.target.disabled = true;
       try {
-        await updateBean(user.uid, bean.id, { status: 'finished' });
+        await updateBean(user.uid, bean.id, { status: 'finished', finishedAt: new Date() });
         toast(bean.review ? '다 마심으로 바꿨어요.' : '다 마심으로 바꿨어요. 총평을 남겨 주세요.');
         navigate(`/beans/${encodeURIComponent(bean.id)}/review`);
       } catch (err) {
@@ -173,7 +173,7 @@ export function renderBeanDetail(root, user, { id }) {
     root.querySelector('.undo-finish')?.addEventListener('click', async (e) => {
       e.target.disabled = true;
       try {
-        await updateBean(user.uid, bean.id, { status: 'active' });
+        await updateBean(user.uid, bean.id, { status: 'active', finishedAt: null });
         toast('마시는 중으로 되돌렸어요.');
         render(bean, brews);
       } catch (err) {

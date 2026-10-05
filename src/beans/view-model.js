@@ -1,6 +1,6 @@
 // 원두 목록·상세 화면용 계산 (순수 함수)
 import { UNKNOWN_PROCESS, processLabel } from '../constants/options.js';
-import { toDateInput } from './bean.js';
+import { isSameBean, toDateInput } from './bean.js';
 
 /** Firestore Timestamp | Date | null → Date | null */
 export function asDate(v) {
@@ -86,10 +86,45 @@ export function beanToFormValues(bean) {
 }
 
 /** 수정할 때 덮어쓰지 않는 필드 (상태·총평 등은 원두 정보 수정과 별개) */
-export const EDIT_PRESERVED_FIELDS = ['status', 'reviewPromptShown', 'review', 'baseBrews', 'createdAt'];
+export const EDIT_PRESERVED_FIELDS = ['status', 'finishedAt', 'reviewPromptShown', 'review', 'baseBrews', 'createdAt'];
 
 export function editableFields(beanDoc) {
   const out = { ...beanDoc };
   for (const k of EDIT_PRESERVED_FIELDS) delete out[k];
   return out;
+}
+
+/** 짧은 날짜: 올해면 "10.05", 다른 해면 "25.12.20" */
+export function formatShortDate(v, today = new Date()) {
+  const d = asDate(v);
+  if (!d) return '';
+  const md = `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+  return d.getFullYear() === today.getFullYear() ? md : `${String(d.getFullYear()).slice(2)}.${md}`;
+}
+
+/** 마신 기간: "10.01 ~ 10.20" (다 마신 날이 없으면 구매일만) */
+export function drinkPeriod(bean, today = new Date()) {
+  const from = formatShortDate(bean.purchaseDate, today);
+  const to = formatShortDate(bean.finishedAt, today);
+  return to ? `${from} ~ ${to}` : `${from} 구매`;
+}
+
+/**
+ * "다시 살래요"(👍) 했던 원두: 같은 원두(brand+name)는 가장 최근 것 하나만, 최근 구매순.
+ * 지금 마시는 중인 같은 원두가 있으면 이미 다시 산 것이라 뺀다.
+ */
+export function repurchaseCandidates(beans) {
+  const active = beans.filter((b) => b.status !== 'finished');
+  const picked = [];
+  for (const b of sortByRecentPurchase(beans)) {
+    if (b.status !== 'finished' || b.review?.repurchase !== 'yes') continue;
+    if (picked.some((p) => isSameBean(p, b)) || active.some((a) => isSameBean(a, b))) continue;
+    picked.push(b);
+  }
+  return picked;
+}
+
+/** 다시 구매: 지난 원두 → 새 등록 폼 값. 구매일은 오늘, 로스팅일은 새 봉투마다 다르니 비운다 */
+export function repurchaseFormValues(bean, today = new Date()) {
+  return { ...beanToFormValues(bean), purchaseDate: toDateInput(today), roastDate: '' };
 }

@@ -186,6 +186,7 @@ export function buildBeanDoc(values) {
     shop: clean(values.shop),
     purchaseDate: parseDateInput(values.purchaseDate),
     status: 'active',
+    finishedAt: null, // 다 마심을 누른 날 (2026-10-05 추가)
     reviewPromptShown: false,
     review: null,
   };

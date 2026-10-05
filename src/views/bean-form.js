@@ -17,7 +17,7 @@ import {
 } from '../beans/bean.js';
 import { addBean, loadBeans, recentValues, toDate, updateBean } from '../beans/repo.js';
 import { loadBrews } from '../brews/repo.js';
-import { beanToFormValues, editableFields } from '../beans/view-model.js';
+import { beanToFormValues, editableFields, formatDate, repurchaseFormValues } from '../beans/view-model.js';
 import { esc, options, toast } from '../lib/dom.js';
 import { back, navigate } from '../router.js';
 
@@ -29,13 +29,15 @@ const emptyBlendRow = () => ({ country: '', region: '', grade: '', process: '', 
 /** params.id가 있으면 그 원두를 수정하는 화면, 없으면 새 원두 등록 */
 export function renderBeanForm(root, user, params = {}) {
   const editId = params.id ?? null;
+  const repurchaseFrom = params.repurchaseFrom ?? null; // 다시 구매: 지난 원두 정보로 새 원두 등록
   let beans = [];
   let brews = []; // 같은 원두를 다시 살 때 지난 베스트 레시피를 보여주려고
   let blendRows = [];
   let saving = false;
 
   root.innerHTML = `
-    ${appBar({ title: editId ? '원두 수정' : '원두 등록', back: '뒤로' })}
+    ${appBar({ title: editId ? '원두 수정' : repurchaseFrom ? '다시 구매' : '원두 등록', back: '뒤로' })}
+    ${repurchaseFrom ? '<div class="notice info rebuy-note" role="status"></div>' : ''}
 
     <section class="card photo-card"${editId ? ' hidden' : ''}>
       <h2>사진으로 입력</h2>
@@ -658,6 +660,14 @@ export function renderBeanForm(root, user, params = {}) {
           return;
         }
         setValues(beanToFormValues(bean));
+      } else if (repurchaseFrom) {
+        const src = beans.find((b) => b.id === repurchaseFrom);
+        if (src) {
+          setValues(repurchaseFormValues(src));
+          // 새 봉투마다 달라지는 값은 확인하도록 강조
+          markUncertain(['roastDate', 'price', 'purchaseDate']);
+          $('.rebuy-note').textContent = `${formatDate(src.purchaseDate)}에 산 원두 정보를 채웠어요. 노란 칸(로스팅일·가격·구매일)만 확인하고 저장하세요. 새 봉투 사진을 찍어 로스팅일을 읽어 와도 돼요.`;
+        }
       }
       updateBrandSuggest();
       updateSameBean();
