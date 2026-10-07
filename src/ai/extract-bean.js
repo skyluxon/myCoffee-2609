@@ -29,25 +29,33 @@ function getModel() {
 }
 
 /**
+ * 그림(이미지·영상 프레임) → 긴 변 1024px JPEG(base64).
+ * @returns {{ mimeType: 'image/jpeg', data: string, width: number, height: number }}
+ */
+export function toJpegImage(source, srcWidth, srcHeight) {
+  const scale = Math.min(1, MAX_EDGE / Math.max(srcWidth, srcHeight));
+  const w = Math.round(srcWidth * scale);
+  const h = Math.round(srcHeight * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; // 투명 PNG 스크린샷 대비
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(source, 0, 0, w, h);
+  const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+  canvas.width = canvas.height = 0; // 메모리 해제
+  return { mimeType: 'image/jpeg', data: dataUrl.slice(dataUrl.indexOf(',') + 1), width: w, height: h };
+}
+
+/**
  * 사진 파일 → 긴 변 1024px JPEG(base64). EXIF 회전을 반영해 똑바로 선 사진으로 만든다.
  * @returns {Promise<{ mimeType: 'image/jpeg', data: string }>}
  */
 export async function prepareImage(file) {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   try {
-    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-    const w = Math.round(bitmap.width * scale);
-    const h = Math.round(bitmap.height * scale);
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fff'; // 투명 PNG 스크린샷 대비
-    ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(bitmap, 0, 0, w, h);
-    const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
-    canvas.width = canvas.height = 0; // 메모리 해제
-    return { mimeType: 'image/jpeg', data: dataUrl.slice(dataUrl.indexOf(',') + 1), width: w, height: h };
+    return toJpegImage(bitmap, bitmap.width, bitmap.height);
   } finally {
     bitmap.close();
   }

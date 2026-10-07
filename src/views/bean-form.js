@@ -20,6 +20,7 @@ import { loadBrews } from '../brews/repo.js';
 import { beanToFormValues, editableFields, formatDate, repurchaseFormValues } from '../beans/view-model.js';
 import { esc, options, toast } from '../lib/dom.js';
 import { back, currentPath, navigate } from '../router.js';
+import { canUseInAppCamera, closeCamera, openCamera } from './camera.js';
 import { clearPhotoPicking, consumeInterruptedNotice, markPhotoPicking } from '../lib/photo-return.js';
 
 const ORIGIN_COUNTRIES = COUNTRIES.filter((c) => c !== '블렌드');
@@ -534,8 +535,35 @@ export function renderBeanForm(root, user, params = {}) {
     else setStatus('');
   }
 
+  // "촬영"은 앱 안 카메라로 찍는다. 폰 카메라 앱으로 넘어가면 그 사이 페이지가 닫히는 폰이 있다.
+  // 앱 안 카메라를 못 열면(권한 거부 등) 그다음부터는 폰 카메라 앱을 쓴다.
+  let useInAppCamera = canUseInAppCamera();
+  root.querySelector('input[name="camera"]').addEventListener('click', async (e) => {
+    if (!useInAppCamera) return;
+    e.preventDefault();
+    const remaining = MAX_PHOTOS - photos.length;
+    if (remaining <= 0 || extracting) return;
+    try {
+      await openCamera({
+        remaining,
+        onShot: (image) => {
+          photos.push({ image, url: `data:${image.mimeType};base64,${image.data}` });
+          setStatus('');
+          renderPhotos();
+        },
+      });
+    } catch (err) {
+      console.error('[카메라]', err);
+      useInAppCamera = false;
+      const denied = err?.name === 'NotAllowedError';
+      setStatus(denied
+        ? '카메라 권한이 없어 앱 안에서 찍을 수 없어요. 주소창 왼쪽 아이콘에서 카메라를 허용하거나, "촬영"을 다시 누르면 폰 카메라 앱으로 찍어요.'
+        : '앱 안 카메라를 열지 못했어요. "촬영"을 다시 누르면 폰 카메라 앱으로 찍어요.', 'warn');
+    }
+  });
+
   root.querySelectorAll('.file-btn input').forEach((input) => {
-    input.addEventListener('click', () => markPhotoPicking(currentPath()));
+    input.addEventListener('click', (e) => { if (!e.defaultPrevented) markPhotoPicking(currentPath()); });
     input.addEventListener('cancel', clearPhotoPicking);
     input.addEventListener('change', () => {
       clearPhotoPicking();
@@ -702,6 +730,7 @@ export function renderBeanForm(root, user, params = {}) {
 
   return Object.assign(() => {
     alive = false;
+    closeCamera();
     releasePhotos();
   }, { setValues, getValues, applyExtraction });
 }
