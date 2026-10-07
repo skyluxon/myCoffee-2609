@@ -5,7 +5,7 @@ import { appBar } from './appbar.js';
 import { brewerIcon, icon } from '../lib/icons.js';
 import { DRIPPERS as DRIPPER_NAMES, METHODS } from '../constants/options.js';
 import { MOKA_POTS } from '../recipe/rules.js';
-import { calculateRecipe, formatTime, recommendedPotSize, referenceDripperFor, toBrewDoc } from '../recipe/calc.js';
+import { calculateRecipe, formatTime, roundTo, recommendedPotSize, referenceDripperFor, toBrewDoc } from '../recipe/calc.js';
 import { applyEdits, findBaseBrew, findPreviousBaseBrew, markFromPrevious, previousBaseSetting, parseTime, recipeFromBase, recipeKey } from '../recipe/base.js';
 import { getBean, loadBeans, setBaseBrew } from '../beans/repo.js';
 import { addBrew, loadBrews, sortBrewsNewest } from '../brews/repo.js';
@@ -27,12 +27,15 @@ const DRIPPER_SHORT = { '하리오 V60 NEO(02)': 'V60 NEO', '칼리타 102': '�
 const radios = (name, values, labelOf = (v) => v) =>
   values.map((v) => `<label class="chip"><input type="radio" name="${name}" value="${esc(v)}" /><span>${esc(labelOf(v))}</span></label>`).join('');
 
-function editStepRow(s, i) {
+// 단계 물은 "이번에 붓는 양"으로 입력받는다. (로스터리 레시피·사용자 습관이 붓는 양 기준)
+// 저장값(steps.waterG)은 누적 물량이라 읽을 때 누적으로 바꾸고, 칸 아래에 누적을 보여준다.
+function editStepRow(s, i, prevWaterG = 0) {
+  const pour = Number(s.waterG) - prevWaterG;
   return `
     <tr data-index="${i}">
       <td><input class="e-at" inputmode="numeric" value="${esc(formatTime(s.atSec))}" aria-label="${i + 1}단계 시작 (분:초)" /></td>
       <td><input class="e-label" value="${esc(s.label)}" aria-label="${i + 1}단계 이름" /></td>
-      <td><input class="e-water" type="number" inputmode="numeric" value="${esc(s.waterG)}" aria-label="${i + 1}단계 누적 물(g)" /></td>
+      <td><input class="e-pour" type="number" inputmode="numeric" value="${Number.isFinite(pour) ? esc(pour) : ''}" aria-label="${i + 1}단계 붓는 물(g)" /><small class="e-cum muted">누적 ${esc(s.waterG)}g</small></td>
       <td>
         <select class="e-flow" aria-label="물줄기">${options(FLOWS, s.flow ?? '', '—')}</select>
         <select class="e-pattern" aria-label="붓는 방식">${options(PATTERNS, s.pattern ?? '', '—')}</select>
@@ -74,8 +77,8 @@ function editFormHtml(r) {
           <button type="button" class="step-btn" data-adjust="e-cutoff" data-by="10">+10초</button>
         </div>
       </div>` : ''}
-      <h3>단계 <small class="muted">(시작 · 이름 · 누적 물 · 물줄기/방식)</small></h3>
-      <table class="steps-table edit-steps"><tbody>${pours.map(editStepRow).join('')}</tbody></table>
+      <h3>단계 <small class="muted">(시작 · 이름 · 붓는 물(g) · 물줄기/방식)</small></h3>
+      <table class="steps-table edit-steps"><tbody>${pours.map((s, i) => editStepRow(s, i, pours[i - 1]?.waterG ?? 0)).join('')}</tbody></table>
       <button type="button" class="btn-secondary e-add">+ 단계 추가</button>
       <div class="edit-check" aria-live="polite"></div>
     </div>`;
@@ -180,14 +183,26 @@ export function renderRecipe(root, user, { id }) {
         tempC: num('e-temp'),
         grindClicks: num('e-grind'),
         cutoffSec: computed.method === '드립' ? parseTime(num('e-cutoff')) : null,
-        steps: [...root.querySelectorAll('.edit-steps tbody tr')].map((tr) => ({
+        steps: readStepRows(),
+      };
+    }
+
+    /** 단계 칸 읽기: 붓는 양 → 누적 물량. 칸 아래 누적 표시도 함께 고친다 */
+    function readStepRows() {
+      let total = 0;
+      return [...root.querySelectorAll('.edit-steps tbody tr')].map((tr) => {
+        const raw = tr.querySelector('.e-pour').value.trim();
+        const pour = raw === '' ? NaN : Number(raw);
+        total += pour;
+        tr.querySelector('.e-cum').textContent = Number.isFinite(total) ? `누적 ${roundTo(total, 1)}g` : '';
+        return {
           atSec: parseTime(tr.querySelector('.e-at').value),
           label: tr.querySelector('.e-label').value,
-          waterG: tr.querySelector('.e-water').value,
+          waterG: Number.isFinite(total) ? roundTo(total, 1) : '',
           flow: tr.querySelector('.e-flow').value,
           pattern: tr.querySelector('.e-pattern').value,
-        })),
-      };
+        };
+      });
     }
 
     function refreshEditCheck() {
@@ -277,9 +292,9 @@ export function renderRecipe(root, user, { id }) {
         const rows = root.querySelectorAll('.edit-steps tbody tr');
         const prev = rows[rows.length - 1];
         const lastAt = prev ? parseTime(prev.querySelector('.e-at').value) || 0 : 0;
-        const lastWater = prev ? Number(prev.querySelector('.e-water').value) || 0 : 0;
+        const lastWater = readStepRows().at(-1)?.waterG || 0;
         root.querySelector('.edit-steps tbody').insertAdjacentHTML('beforeend',
-          editStepRow({ label: `${rows.length}차`, atSec: lastAt + 30, waterG: lastWater, flow: null, pattern: null }, rows.length));
+          editStepRow({ label: `${rows.length}차`, atSec: lastAt + 30, waterG: lastWater, flow: null, pattern: null }, rows.length, lastWater));
         refreshEditCheck();
       }
     });

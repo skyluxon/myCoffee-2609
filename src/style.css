@@ -669,3 +669,4 @@ body.camera-open { overflow: hidden; }
   animation: camera-flash 0.25s ease-out forwards;
 }
 @keyframes camera-flash { from { opacity: 0.8; } to { opacity: 0; } }
+.edit-steps .e-cum { display: block; margin-top: 3px; font-size: 0.75rem; white-space: nowrap; }
