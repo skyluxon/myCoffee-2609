@@ -5,6 +5,7 @@ import { clearBeanCache } from './beans/repo.js';
 import { clearBrewCache } from './brews/repo.js';
 import { onRouteChange, route, startRouter, stopRouter } from './router.js';
 import { updateTabbar } from './views/tabbar.js';
+import { takeInterruptedPhotoPath } from './lib/photo-return.js';
 import { renderLogin } from './views/login.js';
 import { renderBeanList } from './views/bean-list.js';
 import { renderBeanDetail } from './views/bean-detail.js';
@@ -34,6 +35,9 @@ onRouteChange(updateTabbar);
 watchUser((u) => {
   if (u) {
     user = u;
+    // 사진을 고르다 페이지가 새로 열렸으면 등록 화면으로 되돌린다
+    const back = takeInterruptedPhotoPath();
+    if (back) history.replaceState({ depth: 0 }, '', `#${back}`);
     startRouter();
   } else {
     user = null;

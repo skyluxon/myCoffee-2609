@@ -19,7 +19,8 @@ import { addBean, loadBeans, recentValues, toDate, updateBean } from '../beans/r
 import { loadBrews } from '../brews/repo.js';
 import { beanToFormValues, editableFields, formatDate, repurchaseFormValues } from '../beans/view-model.js';
 import { esc, options, toast } from '../lib/dom.js';
-import { back, navigate } from '../router.js';
+import { back, currentPath, navigate } from '../router.js';
+import { clearPhotoPicking, consumeInterruptedNotice, markPhotoPicking } from '../lib/photo-return.js';
 
 const ORIGIN_COUNTRIES = COUNTRIES.filter((c) => c !== '블렌드');
 const PROCESS_CHOICES = [...PROCESSES, UNKNOWN_PROCESS];
@@ -478,8 +479,12 @@ export function renderBeanForm(root, user, params = {}) {
   form.addEventListener('change', onFieldEdited);
 
   // ---------- 사진 → AI 추출 ----------
-  let photos = []; // { file, url }
+  // 사진은 받자마자 긴 변 1024px로 줄여 작은 사본만 메모리에 둔다. (원본 수천만 화소를 들고 있으면
+  // 폰 메모리가 모자라 카메라에서 돌아올 때 페이지가 닫힐 수 있다) 어디에도 저장하지 않는다.
+  let photos = []; // { image: { mimeType, data }, url }
   let extracting = false;
+  let preparing = 0;
+  let alive = true; // 화면을 떠나면 false (늦게 끝난 사진 준비를 버린다)
   const statusEl = $('.extract-status');
 
   function setStatus(message, kind = '') {
@@ -494,36 +499,59 @@ export function renderBeanForm(root, user, params = {}) {
         <button type="button" data-index="${i}" aria-label="사진 ${i + 1} 빼기">×</button>
       </figure>
     `).join('');
-    $('.extract').disabled = photos.length === 0 || extracting;
-    root.querySelectorAll('.file-btn').forEach((b) => b.classList.toggle('disabled', photos.length >= MAX_PHOTOS));
+    $('.extract').disabled = photos.length === 0 || extracting || preparing > 0;
+    const full = photos.length + preparing >= MAX_PHOTOS;
+    root.querySelectorAll('.file-btn').forEach((b) => b.classList.toggle('disabled', full || preparing > 0));
   }
 
   function releasePhotos() {
-    photos.forEach((p) => URL.revokeObjectURL(p.url));
     photos = [];
   }
 
-  function addPhotos(fileList) {
-    const files = [...fileList].filter((f) => f.type.startsWith('image/'));
+  async function addPhotos(fileList) {
+    const files = [...fileList].filter((f) => f.type.startsWith('image/') || !f.type);
     const room = MAX_PHOTOS - photos.length;
-    files.slice(0, room).forEach((file) => photos.push({ file, url: URL.createObjectURL(file) }));
-    if (files.length > room) setStatus(`사진은 원두 1개당 최대 ${MAX_PHOTOS}장까지예요.`, 'warn');
-    else setStatus('');
+    const picked = files.slice(0, room);
+    if (!picked.length) return;
+    preparing = picked.length;
     renderPhotos();
+    setStatus('사진을 준비하고 있어요…');
+    let failed = 0;
+    for (const file of picked) { // 한 장씩: 큰 사진 여러 장을 한꺼번에 풀면 메모리가 모자란다
+      try {
+        const image = await prepareImage(file);
+        if (!alive) return;
+        photos.push({ image, url: `data:${image.mimeType};base64,${image.data}` });
+      } catch (err) {
+        console.error('[사진 준비]', err);
+        failed += 1;
+      }
+      preparing -= 1;
+      renderPhotos();
+    }
+    if (failed) setStatus('읽을 수 없는 사진이 있어요. 다른 사진으로 다시 골라 주세요.', 'err');
+    else if (files.length > room) setStatus(`사진은 원두 1개당 최대 ${MAX_PHOTOS}장까지예요.`, 'warn');
+    else setStatus('');
   }
 
   root.querySelectorAll('.file-btn input').forEach((input) => {
+    input.addEventListener('click', () => markPhotoPicking(currentPath()));
+    input.addEventListener('cancel', clearPhotoPicking);
     input.addEventListener('change', () => {
-      addPhotos(input.files);
+      clearPhotoPicking();
+      const files = [...input.files];
       input.value = ''; // 같은 사진을 다시 골라도 change가 오도록
+      addPhotos(files);
     });
   });
+  if (consumeInterruptedNotice()) {
+    setStatus('사진을 받는 사이 페이지가 새로 열렸어요. (폰 메모리 부족) 카메라 앱으로 먼저 찍은 뒤 "앨범"에서 골라 주세요.', 'warn');
+  }
 
   $('.photo-thumbs').addEventListener('click', (e) => {
     const i = e.target.dataset.index;
     if (i == null || extracting) return;
-    const [removed] = photos.splice(Number(i), 1);
-    URL.revokeObjectURL(removed.url);
+    photos.splice(Number(i), 1);
     renderPhotos();
   });
 
@@ -575,14 +603,13 @@ export function renderBeanForm(root, user, params = {}) {
   }
 
   $('.extract').addEventListener('click', async () => {
-    if (!photos.length || extracting) return;
+    if (!photos.length || extracting || preparing) return;
     extracting = true;
     renderPhotos();
     const btn = $('.extract');
     btn.textContent = '읽는 중…';
     try {
-      setStatus('사진을 준비하고 있어요…');
-      let images = await Promise.all(photos.map((p) => prepareImage(p.file)));
+      let images = photos.map((p) => p.image);
       setStatus('AI가 사진을 읽고 있어요. 보통 20~40초 걸려요.');
       const x = await extractBean(images, {
         onRetry: (n) => setStatus(`AI가 붐벼서 다시 시도하고 있어요… (${n}/2)`),
@@ -644,7 +671,6 @@ export function renderBeanForm(root, user, params = {}) {
   field('purchaseDate').value = toDateInput(new Date());
   updateMode();
 
-  let alive = true;
   Promise.all([loadBeans(user.uid), loadBrews(user.uid)])
     .then(([list, brewList]) => {
       if (!alive) return;
