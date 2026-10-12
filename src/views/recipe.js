@@ -10,6 +10,7 @@ import { applyEdits, findBaseBrew, findPreviousBaseBrew, markFromPrevious, previ
 import { getBean, loadBeans, setBaseBrew } from '../beans/repo.js';
 import { addBrew, loadBrews, sortBrewsNewest } from '../brews/repo.js';
 import { beanSummary } from '../beans/view-model.js';
+import { dripperHintFromCupNotes } from '../recipe/cupnote-hint.js';
 import { esc, options, toast } from '../lib/dom.js';
 import { back, navigate } from '../router.js';
 import { recipeResultHtml } from './recipe-result.js';
@@ -124,7 +125,7 @@ export function renderRecipe(root, user, { id }) {
         <p class="recipe-bean"><span class="bean-brand">${esc(bean.brand)}</span><br><strong>${esc(bean.name)}</strong><br><small class="muted">${esc(beanSummary(bean))}</small></p>
 
         <div class="field"><span>추출 도구</span>${iconTiles('method', METHODS.map((m) => ({ value: m, label: m, ic: m === '드립' ? 'cup' : brewerIcon(m) })))}</div>
-        <div class="field drip-only"><span>드리퍼</span>${iconTiles('dripper', DRIPPER_NAMES.map((d) => ({ value: d, label: DRIPPER_SHORT[d] ?? d, ic: brewerIcon('드립', d) })))}</div>
+        <div class="field drip-only"><span>드리퍼</span>${iconTiles('dripper', DRIPPER_NAMES.map((d) => ({ value: d, label: DRIPPER_SHORT[d] ?? d, ic: brewerIcon('드립', d) })))}<p class="cupnote-hint" hidden></p></div>
         <div class="field moka-only"><span>포트 크기</span><div class="chips">${radios('potSize', Object.keys(MOKA_POTS), (v) => `${v}컵`)}</div><small class="muted pot-hint"></small></div>
 
         <div class="row-2">
@@ -225,6 +226,7 @@ export function renderRecipe(root, user, { id }) {
       if (state.potSize) check('potSize', state.potSize);
       root.querySelectorAll('.drip-only').forEach((el) => { el.hidden = state.method !== '드립'; });
       root.querySelectorAll('.moka-only').forEach((el) => { el.hidden = state.method !== '모카포트'; });
+      showCupnoteHint();
       $('.pot-hint').textContent = `${state.servings}인분 추천: ${recommendedPotSize(state.servings)}컵`;
       $('.servings').textContent = `${state.servings}인분`;
       $('.minus').disabled = state.servings <= 1;
@@ -243,6 +245,19 @@ export function renderRecipe(root, user, { id }) {
         $('.toggle-edit').textContent = '✎ 직접 수정';
       }
       return current;
+    }
+
+    // 라벨 컵노트로 드리퍼 고르기 참고 문구 (숫자는 바꾸지 않는다)
+    const hint = dripperHintFromCupNotes(bean.cupNotes);
+    function showCupnoteHint() {
+      const el = $('.cupnote-hint');
+      el.hidden = !hint || state.method !== '드립';
+      if (el.hidden) return;
+      const kind = hint.kind === 'bright' ? '과일·꽃 계열' : '단맛·고소한 계열';
+      const goal = hint.kind === 'bright' ? '밝은 산미와 향을 살리려면' : '단맛과 바디를 살리려면';
+      const name = DRIPPER_SHORT[hint.dripper] ?? hint.dripper;
+      const now = state.dripper === hint.dripper ? ' 지금 고른 드리퍼예요.' : '';
+      el.innerHTML = `<strong>컵노트 참고</strong> ${esc(hint.notes.slice(0, 3).join('·'))} — ${kind}이라 ${goal} <strong>${esc(name)}</strong>가 어울려요.${now}<br><small>참고용이에요. 레시피 숫자는 컵노트로 바뀌지 않아요.</small>`;
     }
 
     const leaveEditing = () => { state.editing = false; };

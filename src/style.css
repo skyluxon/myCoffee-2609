@@ -670,3 +670,5 @@ body.camera-open { overflow: hidden; }
 }
 @keyframes camera-flash { from { opacity: 0.8; } to { opacity: 0; } }
 .edit-steps .e-cum { display: block; margin-top: 3px; font-size: 0.75rem; white-space: nowrap; }
+.cupnote-hint { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: #f6efe7; font-size: 0.85rem; line-height: 1.45; color: var(--text, #3b2a20); }
+.cupnote-hint small { color: var(--muted); }
