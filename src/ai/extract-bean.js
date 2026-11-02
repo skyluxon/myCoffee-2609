@@ -88,6 +88,10 @@ function classify(e) {
   if (/SAFETY|blocked/i.test(msg)) {
     return new ExtractError('blocked', '이 사진은 AI가 처리하지 못했어요. 다른 사진으로 시도해 주세요.', e);
   }
+  // 요청 자체가 잘못된 경우(400/404). 메시지에 "fetch"가 들어 있어 아래 네트워크 오류로 잘못 분류되던 것을 막는다.
+  if (/\b(400|404)\b|INVALID_ARGUMENT|NOT_FOUND/i.test(msg)) {
+    return new ExtractError('unknown', '사진을 읽지 못했어요. 직접 입력해 주세요.', e);
+  }
   if (/fetch|network/i.test(msg) || !navigator.onLine) {
     return new ExtractError('network', '네트워크 연결을 확인하고 다시 시도해 주세요.', e);
   }
@@ -111,11 +115,38 @@ export async function extractBean(images, { onRetry } = {}) {
   ];
   let text;
   for (let attempt = 0; ; attempt++) {
+    const t0 = performance.now();
     try {
       const result = await getModel().generateContent(request);
       text = result.response.text();
+      if (import.meta.env.DEV) {
+        // 테스트 1~3 대조용: 응답 원문(JSON). 사진 데이터는 포함되지 않는다.
+        console.info('[AI 응답 JSON]\n' + text);
+        console.info(
+          `[AI 진단] 성공 ${Math.round(performance.now() - t0)}ms ` +
+            JSON.stringify({
+              model: GEMINI_MODEL,
+              photos: images.length,
+              imageKB: images.map((i) => Math.round((i.data.length * 3) / 4 / 1024)),
+              usage: result.response.usageMetadata,
+              finishReason: result.response.candidates?.[0]?.finishReason,
+            }),
+        );
+      }
       break;
     } catch (e) {
+      if (import.meta.env.DEV) {
+        // 원문 오류 확인용(개발 모드에서만). 사진 데이터는 찍지 않는다.
+        console.error(`[AI 진단] 실패 ${Math.round(performance.now() - t0)}ms`, {
+          model: GEMINI_MODEL,
+          photos: images.length,
+          imageKB: images.map((i) => Math.round((i.data.length * 3) / 4 / 1024)),
+          name: e?.name,
+          code: e?.code,
+          message: e?.message,
+          customErrorData: e?.customErrorData,
+        });
+      }
       const err = classify(e);
       const retryable = err.kind === 'busy' && !/timeout|timed out/i.test(String(e?.message));
       if (!retryable || attempt >= RETRY_DELAYS_MS.length) throw err;

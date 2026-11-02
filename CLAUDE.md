@@ -102,7 +102,7 @@
 > - `schema.json`: 응답 스키마 (**OpenAPI 형식**: null 허용은 `nullable: true`). AI Studio와 Firebase AI Logic이 같은 형식을 쓴다. 앱에서는 `firebase/ai`의 `Schema` 클래스로 같은 구조를 옮기고, enum 값은 `src/constants/options.js`에서 가져온다.
 > - `expected-*.json` + `test-photos/`: 기대 결과와 테스트 사진. 추출 기능을 만들면 이 사진으로 결과를 비교한다.
 > - 프롬프트를 고치면 `prompt.md`의 버전을 올리고 테스트 1~3을 다시 통과시킨다.
-> - 모델 이름은 상수 하나로 둔다. **현재: `gemini-3.8-flash`** (2026-10-02 AI Studio에서 프롬프트 v1로 테스트 1~3 합격. 기록은 `prompt.md`의 테스트 기록)
+> - 모델 이름은 상수 하나로 둔다. **현재: `gemini-3.5-flash-lite`** (2026-11-02 변경: gemini-3.8-flash가 17~70초로 느려 시간 초과. flash-lite는 약 3초. 프롬프트 v1로 테스트 1~3 합격(사용자 확인). 기록은 `prompt.md`의 테스트 기록)
 
 - **사진에서 확인되는 값만 채운다. 보이지 않으면 반드시 null.** 추측·일반 지식으로 채우지 않는다.
 - 원산지·가공방식·로스팅은 아래 **선택 목록 값으로 매핑**해서 반환한다.
