@@ -1,6 +1,7 @@
 // 사진 → Gemini → 원두 정보. 사진은 메모리에서만 다루고 어디에도 저장하지 않는다.
 import { getGenerativeModel } from 'firebase/ai';
-import { ai } from '../firebase.js';
+import { getToken } from 'firebase/app-check';
+import { ai, appCheck } from '../firebase.js';
 import { GEMINI_MODEL } from '../constants/ai.js';
 import { SYSTEM_INSTRUCTION, userMessage } from './bean-prompt.js';
 import { beanExtractionSchema } from './bean-schema.js';
@@ -98,6 +99,36 @@ function classify(e) {
   return new ExtractError('unknown', '사진을 읽지 못했어요. 직접 입력해 주세요.', e);
 }
 
+// SDK는 App Check 토큰을 받는 시간까지 요청 제한 시간(90초)에 넣는다. 배포본(reCAPTCHA)에서 토큰 발급이
+// 늦으면 AI가 느린 것처럼 "시간 초과"로 보인다. 토큰을 먼저 따로 받아 시간을 재고, 오래 걸리면 따로 알린다.
+const APPCHECK_TIMEOUT_MS = 20_000;
+
+/** @returns {Promise<number>} 토큰을 받는 데 걸린 시간(ms) */
+async function warmAppCheckToken() {
+  const t0 = performance.now();
+  let timer;
+  try {
+    const result = await Promise.race([
+      getToken(appCheck, false),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('appcheck-timeout')), APPCHECK_TIMEOUT_MS);
+      }),
+    ]);
+    if (result?.error) throw result.error;
+    return performance.now() - t0;
+  } catch (e) {
+    const sec = Math.round((performance.now() - t0) / 1000);
+    console.error('[AI 추출] App Check 토큰 실패', e);
+    throw new ExtractError(
+      'denied',
+      `AI 인증(App Check)을 받지 못했어요. 잠시 후 다시 시도해 주세요. (진단: 인증 ${sec}초 / ${e?.code || e?.message})`,
+      e,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // 과부하(500/503)로 바로 거절된 경우에만 다시 시도한다. 시간 초과는 다시 시도하지 않는다.
 const RETRY_DELAYS_MS = [3_000, 8_000];
 
@@ -113,6 +144,8 @@ export async function extractBean(images, { onRetry } = {}) {
     userMessage(images.length),
     ...images.map(({ mimeType, data }) => ({ inlineData: { mimeType, data } })),
   ];
+  const tokenMs = await warmAppCheckToken();
+  if (import.meta.env.DEV) console.info(`[AI 진단] App Check 토큰 ${Math.round(tokenMs)}ms`);
   let text;
   for (let attempt = 0; ; attempt++) {
     const t0 = performance.now();
@@ -148,6 +181,8 @@ export async function extractBean(images, { onRetry } = {}) {
         });
       }
       const err = classify(e);
+      // 폰에는 콘솔이 없어 화면에서 원인을 볼 수 있게 한다. (인증 = App Check 토큰, 요청 = AI 응답 대기)
+      err.message += ` (진단: 인증 ${(tokenMs / 1000).toFixed(1)}초 / 요청 ${Math.round((performance.now() - t0) / 1000)}초)`;
       const retryable = err.kind === 'busy' && !/timeout|timed out/i.test(String(e?.message));
       if (!retryable || attempt >= RETRY_DELAYS_MS.length) throw err;
       onRetry?.(attempt + 1);
